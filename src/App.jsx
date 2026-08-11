@@ -159,14 +159,18 @@ const HeroCarpetScene = ({ progress = 0 }) => {
   const scale = 1 + progress * 0.22;
   const translateY = -progress * 18;
 
-  // camera flash points, positioned on the actual photographers in the photo
+  // Camera flashes, sitting on the press line either side of the carpet.
+  // The photo is 900x1200 and now fills the screen, so a tall phone crops it
+  // horizontally — these are pulled in from the frame edges to stay on the
+  // photographers that survive the crop rather than firing off in open space.
   const flashSpots = [
-    { x: 10, y: 46 }, { x: 22, y: 44 }, { x: 27, y: 51 }, { x: 17, y: 52 }, { x: 13, y: 48 },
-    { x: 90, y: 46 }, { x: 78, y: 44 }, { x: 73, y: 51 }, { x: 82, y: 52 }, { x: 87, y: 48 },
+    { x: 20, y: 47 }, { x: 27, y: 44 }, { x: 32, y: 51 }, { x: 24, y: 53 }, { x: 29, y: 48 },
+    { x: 80, y: 47 }, { x: 73, y: 44 }, { x: 68, y: 51 }, { x: 76, y: 53 }, { x: 71, y: 48 },
   ];
 
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#000000" }} aria-hidden="true">
+    // transparent, not black, so the sky shows through the faded top of the photo
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }} aria-hidden="true">
       <img
         src={HERO_PHOTO_SRC}
         alt="Red carpet flanked by paparazzi under spotlights"
@@ -175,8 +179,19 @@ const HeroCarpetScene = ({ progress = 0 }) => {
           inset: 0,
           width: "100%",
           height: "100%",
-          objectFit: "contain",
-          objectPosition: "50% 0%",
+          // The photo is portrait, so filling a tall phone shows all of its
+          // height, and its upper third is empty ceiling. Rather than crop
+          // that away, dissolve it into the starfield: the carpet then reads
+          // as arriving out of open sky instead of sitting in a dark box.
+          maskImage:
+            "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 14%, rgba(0,0,0,0.85) 28%, #000 40%)",
+          WebkitMaskImage:
+            "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 14%, rgba(0,0,0,0.85) 28%, #000 40%)",
+          // cover, so the carpet runs to all four edges instead of
+          // letterboxing on a tall phone; anchored high to keep the spotlights
+          // and the press line in frame while the empty floor crops away
+          objectFit: "cover",
+          objectPosition: "50% 18%",
           transform: `scale(${scale}) translateY(${translateY}px)`,
           transformOrigin: "50% 20%",
           transition: "transform 0.05s linear",
@@ -224,12 +239,14 @@ const HeroCarpetScene = ({ progress = 0 }) => {
       </div>
       {/* slow diagonal shine sweeping across the whole scene, for extra shimmer */}
       <div className="heroShine" aria-hidden="true" />
-      {/* bottom fade so page content sits cleanly on top */}
+      {/* Bottom fade, landing on the sky colour rather than pure black so the
+          carpet dissolves into the starfield instead of butting against it. */}
       <div
         style={{
           position: "absolute",
           inset: 0,
-          background: "linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6) 86%, #000000 100%)",
+          background:
+            "linear-gradient(180deg, rgba(5,4,10,0) 55%, rgba(5,4,10,0.65) 86%, #05040A 100%)",
         }}
       />
     </div>
@@ -415,90 +432,229 @@ const FaqRow = ({ q, a }) => {
 };
 
 // ---------------------------------------------------------------------------
-// AmbientTwinkles — a fixed sparkle layer that lives above the ENTIRE scroll,
-// not just the hero. This is what makes the bling feel continuous rather
-// than confined to one section.
+// SpaceBackdrop — the deep sky the stars sit in.
+//
+// Fixed to the viewport rather than painted on the scrolling container, so the
+// sky stays put while the page moves over it. Two faint nebulae keep it from
+// reading as flat black: crimson low, to tie back to the carpet, and indigo
+// high, to give the eye somewhere cooler to rest.
 // ---------------------------------------------------------------------------
-const AmbientTwinkles = () => {
-  const stars = useRef(
-    Array.from({ length: 22 }).map((_, i) => ({
-      left: (i * 37 + (i % 5) * 11) % 100,
-      top: (i * 53 + (i % 7) * 13) % 100,
-      size: 3 + (i % 4) * 2,
-      delay: (i * 0.37) % 3.6,
-      dur: 2.4 + (i % 5) * 0.5,
-    }))
-  ).current;
-  return (
-    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 3, overflow: "hidden" }} aria-hidden="true">
-      {stars.map((s, i) => (
-        <svg
-          key={i}
-          className="ambientTwinkle"
-          width={s.size}
-          height={s.size}
-          viewBox="0 0 24 24"
-          style={{
-            position: "absolute",
-            left: `${s.left}%`,
-            top: `${s.top}%`,
-            animationDelay: `${s.delay}s`,
-            animationDuration: `${s.dur}s`,
-          }}
-        >
-          <path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#EDEFF1" />
-        </svg>
-      ))}
-    </div>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// RunwayLine — a thin glowing thread that runs the full height of the page,
-// with a lit point that travels down it as you scroll. This is the visual
-// spine that ties every section into one continuous walk instead of a
-// stack of separate slides.
-// ---------------------------------------------------------------------------
-const RunwayLine = ({ progress }) => (
+const SpaceBackdrop = () => (
   <div
     aria-hidden="true"
     style={{
-      position: "absolute",
+      position: "fixed",
       top: 0,
-      bottom: 0,
       left: "50%",
-      width: 1,
       transform: "translateX(-50%)",
-      background: "linear-gradient(180deg, rgba(196,201,205,0) 0%, rgba(196,201,205,0.16) 6%, rgba(196,201,205,0.16) 94%, rgba(196,201,205,0) 100%)",
-      zIndex: 1,
+      width: "100%",
+      maxWidth: 480,
+      height: "100%",
       pointerEvents: "none",
+      zIndex: 0,
+      background:
+        "radial-gradient(ellipse 120% 60% at 50% 108%, rgba(122,12,19,0.30), transparent 62%)," +
+        "radial-gradient(ellipse 90% 50% at 82% -8%, rgba(46,38,96,0.34), transparent 60%)," +
+        "radial-gradient(ellipse 70% 40% at 12% 30%, rgba(70,26,52,0.20), transparent 65%)," +
+        "#05040A",
     }}
-  >
-    <div
+  />
+);
+
+// ---------------------------------------------------------------------------
+// Starfield — a real night sky behind the whole page, drawn on canvas.
+//
+// Hand-placed SVG sparkles read as decoration; a sky reads as a place. What
+// sells it is variety, so nothing here is uniform: stars sit in three depth
+// layers that drift at different rates as you scroll, sizes follow a curve
+// that yields many faint pinpricks and only a handful of bright ones, and
+// colour runs from warm white through to faint blue the way real starlight
+// does. Each star twinkles on its own period, and the brightest few get a
+// diffraction cross — the flare a camera lens puts on a bright point, which
+// is exactly the vocabulary of this site.
+// ---------------------------------------------------------------------------
+const Starfield = () => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let w = 0;
+    let h = 0;
+    let stars = [];
+    let shooting = null;
+    let nextShooting = 4000 + Math.random() * 6000;
+
+    // starlight, warm through cool — no pure #FFF, which always reads as pixels
+    const TINTS = [
+      [255, 244, 232], [255, 249, 242], [255, 255, 255],
+      [232, 240, 255], [206, 226, 255], [255, 236, 214],
+    ];
+
+    const build = () => {
+      const rect = canvas.getBoundingClientRect();
+      w = rect.width;
+      h = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // density by area, so a phone and a desktop column feel equally deep
+      const count = Math.round((w * h) / 1900);
+      stars = Array.from({ length: count }, () => {
+        const depth = Math.random();
+        // cubed distribution: mostly faint dust, a few real stars
+        const mag = Math.pow(Math.random(), 3);
+        const tint = TINTS[(Math.random() * TINTS.length) | 0];
+        return {
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.35 + mag * 1.5,
+          base: 0.28 + mag * 0.72,
+          tint,
+          depth: 0.25 + depth * 0.75,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.4 + Math.random() * 1.5,
+          cross: mag > 0.82,
+        };
+      });
+    };
+
+    const paint = (t, scrollY) => {
+      ctx.clearRect(0, 0, w, h);
+
+      for (const s of stars) {
+        // nearer stars slide further as the page moves: parallax depth
+        let y = s.y - (scrollY * s.depth * 0.06) % (h + 40);
+        if (y < -20) y += h + 40;
+
+        const tw = reduced ? 1 : 0.72 + 0.28 * Math.sin(t * 0.001 * s.speed + s.phase);
+        const a = s.base * tw;
+        const [r, g, b] = s.tint;
+
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+        ctx.arc(s.x, y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.cross) {
+          // soft halo plus a lens cross, the way a bright point actually flares
+          const halo = ctx.createRadialGradient(s.x, y, 0, s.x, y, s.r * 7);
+          halo.addColorStop(0, `rgba(${r},${g},${b},${a * 0.5})`);
+          halo.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(s.x, y, s.r * 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(${r},${g},${b},${a * 0.32})`;
+          ctx.lineWidth = 0.6;
+          const arm = s.r * 5;
+          ctx.beginPath();
+          ctx.moveTo(s.x - arm, y);
+          ctx.lineTo(s.x + arm, y);
+          ctx.moveTo(s.x, y - arm);
+          ctx.lineTo(s.x, y + arm);
+          ctx.stroke();
+        }
+      }
+
+      if (shooting) {
+        const { x, y, len, ang, life } = shooting;
+        const dx = Math.cos(ang) * len;
+        const dy = Math.sin(ang) * len;
+        const trail = ctx.createLinearGradient(x, y, x - dx, y - dy);
+        trail.addColorStop(0, `rgba(255,252,245,${0.85 * life})`);
+        trail.addColorStop(1, "rgba(255,252,245,0)");
+        ctx.strokeStyle = trail;
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - dx, y - dy);
+        ctx.stroke();
+      }
+    };
+
+    let raf = 0;
+    let last = performance.now();
+    const loop = (t) => {
+      const dt = Math.min(t - last, 48);
+      last = t;
+
+      if (!reduced) {
+        nextShooting -= dt;
+        if (!shooting && nextShooting <= 0) {
+          const ang = Math.PI * (0.13 + Math.random() * 0.12);
+          shooting = {
+            x: Math.random() * w * 0.6,
+            y: Math.random() * h * 0.35,
+            ang,
+            len: 60 + Math.random() * 70,
+            life: 1,
+            vel: 0.55 + Math.random() * 0.35,
+          };
+          nextShooting = 7000 + Math.random() * 11000;
+        }
+        if (shooting) {
+          shooting.x += Math.cos(shooting.ang) * shooting.vel * dt;
+          shooting.y += Math.sin(shooting.ang) * shooting.vel * dt;
+          shooting.life -= dt / 900;
+          if (shooting.life <= 0) shooting = null;
+        }
+      }
+
+      paint(t, window.scrollY);
+      raf = requestAnimationFrame(loop);
+    };
+
+    build();
+    if (reduced) {
+      paint(0, 0);
+    } else {
+      raf = requestAnimationFrame(loop);
+    }
+
+    const onResize = () => {
+      build();
+      if (reduced) paint(0, 0);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
       style={{
-        position: "absolute",
+        position: "fixed",
+        top: 0,
         left: "50%",
-        top: `${progress * 100}%`,
-        width: 6,
-        height: 6,
-        borderRadius: "50%",
-        transform: "translate(-50%,-50%)",
-        background: "#F4F6F8",
-        boxShadow: "0 0 8px 2px rgba(244,246,248,0.9), 0 0 22px 6px rgba(196,201,205,0.5)",
-        transition: "top 0.05s linear",
+        transform: "translateX(-50%)",
+        width: "100%",
+        maxWidth: 480,
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: 0,
       }}
     />
-  </div>
-);
+  );
+};
 
 function RedCarpetStage() {
   const [scrollY, setScrollY] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
   useEffect(() => {
     const onScroll = () => {
       setScrollY(window.scrollY);
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollProgress(max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
@@ -606,7 +762,9 @@ function RedCarpetStage() {
       style={{
         position: "relative",
         fontFamily: "'Playfair Display', 'Georgia', serif",
-        background: "#120707",
+        // deep sky, biased violet rather than neutral black so the crimson
+        // brand colour reads as warm against it instead of muddy
+        background: "#05040A",
         color: "#F1E9E4",
         overflowX: "hidden",
         maxWidth: 480,
@@ -665,41 +823,62 @@ function RedCarpetStage() {
           0%, 40% { left: -70%; }
           70%, 100% { left: 140%; }
         }
-        @keyframes sparkleTwinkle {
-          0%, 100% { opacity: 0.15; transform: translate(-50%,-50%) scale(0.7) rotate(0deg); }
-          50% { opacity: 1; transform: translate(-50%,-50%) scale(1.15) rotate(20deg); filter: drop-shadow(0 0 4px #FFFFFF); }
-        }
-        .ambientTwinkle { opacity: 0.12; animation-name: ambientTwinkleKey; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-        @keyframes ambientTwinkleKey {
-          0%, 100% { opacity: 0.08; transform: scale(0.6); }
-          50% { opacity: 0.85; transform: scale(1.3); filter: drop-shadow(0 0 4px #F4F6F8); }
-        }
         @media (prefers-reduced-motion: reduce) {
           * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }
       `}</style>
 
-      <RunwayLine progress={scrollProgress} />
-      <AmbientTwinkles />
+      <SpaceBackdrop />
+      <Starfield />
 
-      {/* ================= NAV ================= */}
+      {/* Everything below rides above the sky. Both backdrop layers are fixed
+          and positioned, which would otherwise paint them over the page's
+          in-flow content; this wrapper puts the whole document in front. */}
+      <div style={{ position: "relative", zIndex: 1 }}>
+
+      {/* ================= NAV — floats over the hero, never above it =========
+          Fixed rather than sticky so the carpet runs edge to edge under it.
+          Pinned to the same centred column as the page, since a fixed element
+          would otherwise size itself to the whole viewport. ================= */}
       <nav
         style={{
-          position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center",
+          position: "fixed",
+          top: 0,
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: "100%",
+          maxWidth: 480,
+          zIndex: 50,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
           padding: "14px 20px",
-          background: scrollY > 30 ? "rgba(10,5,5,0.92)" : "transparent",
-          backdropFilter: scrollY > 30 ? "blur(10px)" : "none",
+          background: scrollY > 30 ? "rgba(5,4,10,0.82)" : "transparent",
+          backdropFilter: scrollY > 30 ? "blur(12px)" : "none",
           borderBottom: scrollY > 30 ? "1px solid rgba(201,154,58,0.18)" : "1px solid transparent",
-          transition: "all 0.35s ease",
+          transition: "background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease",
         }}
       >
-        <div className="label" style={{ position: "absolute", right: 20, fontSize: 9.5, padding: "9px 14px", border: "1px solid rgba(201,154,58,0.4)", color: "#C4C9CD" }}>
+        <div
+          className="label"
+          style={{
+            position: "absolute",
+            right: 20,
+            fontSize: 9.5,
+            padding: "9px 14px",
+            border: "1px solid rgba(201,154,58,0.4)",
+            color: "#C4C9CD",
+            // legible over the bright part of the carpet photo before the
+            // nav picks up its own background on scroll
+            textShadow: "0 1px 6px rgba(0,0,0,0.8)",
+          }}
+        >
           Menu
         </div>
       </nav>
 
-      {/* ================= HERO — real carpet photo ================= */}
-      <section style={{ position: "relative", minHeight: "94vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "0 20px 60px", overflow: "hidden" }}>
+      {/* ================= HERO — full-bleed carpet photo ================= */}
+      <section style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "0 20px 60px", overflow: "hidden" }}>
         <HeroCarpetScene progress={heroProgress} />
 
         <div style={{ position: "absolute", top: "6%", left: 0, right: 0, width: "100%", display: "flex", justifyContent: "center", textAlign: "center" }}>
@@ -750,18 +929,6 @@ function RedCarpetStage() {
             .map((t, i) => (
               <span key={i}>{t} ·</span>
             ))}
-        </div>
-      </div>
-
-      {/* ================= CLIENT MARQUEE — real logos ================= */}
-      <div style={{ position: "relative", zIndex: 2, padding: "16px 0", overflow: "hidden" }}>
-        <div className="label" style={{ fontSize: 8, color: "#7A655C", textAlign: "center", marginBottom: 10 }}>Trusted By</div>
-        <div style={{ display: "flex", gap: 22, whiteSpace: "nowrap", animation: "marquee 30s linear infinite", width: "max-content" }}>
-          {Array(3).fill(clients).flat().map((src, i) => (
-            <div key={i} style={{ background: "#F1E9E4", borderRadius: 4, padding: "8px 12px", display: "flex", alignItems: "center", flexShrink: 0 }}>
-              <img src={src} alt="" style={{ height: 26, width: "auto", display: "block" }} />
-            </div>
-          ))}
         </div>
       </div>
 
@@ -909,8 +1076,24 @@ function RedCarpetStage() {
         <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe for more</div>
       </section>
 
+      {/* ================= CLIENTS — real logos, moved down here so the page
+           opens on the work and closes on the credentials, with the two logo
+           walls reading as one block instead of interrupting the hero ====== */}
+      <section style={{ position: "relative", zIndex: 2, padding: "44px 0 8px", overflow: "hidden" }}>
+        <Reveal>
+          <div className="label" style={{ fontSize: 10, color: "#C4C9CD", textAlign: "center", marginBottom: 16 }}>Trusted By</div>
+        </Reveal>
+        <div style={{ display: "flex", gap: 22, whiteSpace: "nowrap", animation: "marquee 30s linear infinite", width: "max-content" }}>
+          {Array(3).fill(clients).flat().map((src, i) => (
+            <div key={i} style={{ background: "#F1E9E4", borderRadius: 4, padding: "8px 12px", display: "flex", alignItems: "center", flexShrink: 0 }}>
+              <img src={src} alt="" style={{ height: 26, width: "auto", display: "block" }} />
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* ================= PRESS — real logos ================= */}
-      <section style={{ padding: "40px 20px 50px", textAlign: "center" }}>
+      <section style={{ padding: "34px 20px 50px", textAlign: "center" }}>
         <Reveal>
           <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 18 }}>As Featured In</div>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "16px 26px" }}>
@@ -976,6 +1159,8 @@ function RedCarpetStage() {
           © 2026 · Mumbai · Dubai · London · Singapore
         </div>
       </footer>
+
+      </div>
     </div>
   );
 }
