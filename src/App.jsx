@@ -1,0 +1,983 @@
+import { useEffect, useState, useRef } from "react";
+
+const LOGO_SRC = "/img/logo.png";
+const HERO_PHOTO_SRC = "/img/hero-carpet.jpg";
+const GODREJ_SRC = "/img/clients/godrej.png";
+const TVS_SRC = "/img/clients/tvs.png";
+const LT_SRC = "/img/clients/lt.png";
+const RPG_SRC = "/img/clients/rpg.png";
+const SBI_SRC = "/img/clients/sbi.png";
+const JNJ_SRC = "/img/clients/jnj.png";
+const ASIANPAINTS_SRC = "/img/clients/asian-paints.png";
+const MCDONALDS_SRC = "/img/clients/mcdonalds.png";
+const DOMINOS_SRC = "/img/clients/dominos.png";
+const IBJA_SRC = "/img/clients/ibja.png";
+const GITANJALI_SRC = "/img/clients/gitanjali.png";
+const TITAN_SRC = "/img/clients/titan.png";
+const FBB_SRC = "/img/clients/fbb.png";
+const MAINLANDCHINA_SRC = "/img/clients/mainland-china.png";
+const BIGBAZAAR_SRC = "/img/clients/big-bazaar.png";
+const HOPPIPOLA_SRC = "/img/clients/hoppipola.png";
+const VODAFONE_SRC = "/img/clients/vodafone.png";
+const FORTIS_SRC = "/img/clients/fortis.png";
+const GALLERY1_SRC = "/img/gallery/brand-factory.jpg";
+const GALLERY2_SRC = "/img/gallery/live-stage.jpg";
+const G_AMITABH_SRC = "/img/gallery/talent-meet.jpg";
+const G_CRICKET_SRC = "/img/gallery/stadium.jpg";
+const G_JACKET_SRC = "/img/gallery/fashion-showcase.jpg";
+const G_CAPRESE_SRC = "/img/gallery/runway.jpg";
+const G_SPARK_SRC = "/img/gallery/spark-2017.jpg";
+const G_IBJA_SRC = "/img/gallery/ibja-gold.jpg";
+const PRESS_FILMFARE_SRC = "/img/press/filmfare.png";
+const PRESS_IPL_SRC = "/img/press/ipl.png";
+const PRESS_SUNBURN_SRC = "/img/press/sunburn.png";
+
+// ---------------------------------------------------------------------------
+// Custom line-icon set — thin gold strokes, consistent with the logo's
+// chrome/gold palette. No emoji anywhere on this page.
+// ---------------------------------------------------------------------------
+const Icon = ({ name, size = 26, color = "#C4C9CD" }) => {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" };
+  switch (name) {
+    case "clapper":
+      return (
+        <svg {...common}>
+          <path d="M3 9.5 20.5 6l.7 3.4L3.7 12.9z" />
+          <rect x="3" y="10" width="18" height="10" rx="1" />
+          <path d="M6 6.5 9 10M11 5.7 14 9.2M16 5 19 8.5" />
+        </svg>
+      );
+    case "trophy":
+      return (
+        <svg {...common}>
+          <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+          <path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" />
+          <path d="M12 14v3M9 21h6M9.5 21c0-2 1-3 2.5-4 1.5 1 2.5 2 2.5 4" />
+        </svg>
+      );
+    case "building":
+      return (
+        <svg {...common}>
+          <rect x="5" y="3" width="9" height="18" />
+          <rect x="14" y="9" width="5" height="12" />
+          <path d="M8 7h1M11 7h1M8 11h1M11 11h1M8 15h1M11 15h1M16 12h1M16 16h1" />
+        </svg>
+      );
+    case "spark":
+      return (
+        <svg {...common}>
+          <path d="M12 2 13.6 9.8 21 12 13.6 14.2 12 22 10.4 14.2 3 12 10.4 9.8Z" />
+        </svg>
+      );
+    case "runway":
+      return (
+        <svg {...common}>
+          <path d="M9 3 4 21M15 3l5 18M11 3h2" />
+          <path d="M7 10h10M6 14h12M5 18h14" strokeDasharray="1.5 2.5" />
+        </svg>
+      );
+    case "camera":
+      return (
+        <svg {...common}>
+          <rect x="3" y="7" width="18" height="13" rx="2" />
+          <path d="M8 7 9.5 4h5L16 7" />
+          <circle cx="12" cy="13.5" r="3.6" />
+        </svg>
+      );
+    case "quote":
+      return (
+        <svg {...common} strokeWidth="1.2">
+          <path d="M7 9c-2 0-3.4 1.6-3.4 3.6C3.6 14.6 5 16 7 16c0 2-1.4 3.4-3 3.6M17 9c-2 0-3.4 1.6-3.4 3.6 0 2 1.4 3.4 3.4 3.4 0 2-1.4 3.4-3 3.6" />
+        </svg>
+      );
+    case "check":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M8 12.5 10.8 15.3 16 9.5" />
+        </svg>
+      );
+    case "chevron":
+      return (
+        <svg {...common}>
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      );
+    case "mic":
+      return (
+        <svg {...common}>
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+};
+
+function useReveal() {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, visible];
+}
+
+const Reveal = ({ children, delay = 0 }) => {
+  const [ref, visible] = useReveal();
+  return (
+    <div
+      ref={ref}
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? "translateY(0)" : "translateY(24px)",
+        transition: `opacity 0.8s cubic-bezier(.16,.8,.24,1) ${delay}s, transform 0.8s cubic-bezier(.16,.8,.24,1) ${delay}s`,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Hero — the real carpet photo, scroll-driven dolly zoom, twinkling flashes.
+// ---------------------------------------------------------------------------
+const HeroCarpetScene = ({ progress = 0 }) => {
+  const scale = 1 + progress * 0.22;
+  const translateY = -progress * 18;
+
+  // camera flash points, positioned on the actual photographers in the photo
+  const flashSpots = [
+    { x: 10, y: 46 }, { x: 22, y: 44 }, { x: 27, y: 51 }, { x: 17, y: 52 }, { x: 13, y: 48 },
+    { x: 90, y: 46 }, { x: 78, y: 44 }, { x: 73, y: 51 }, { x: 82, y: 52 }, { x: 87, y: 48 },
+  ];
+
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#000000" }} aria-hidden="true">
+      <img
+        src={HERO_PHOTO_SRC}
+        alt="Red carpet flanked by paparazzi under spotlights"
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          objectPosition: "50% 0%",
+          transform: `scale(${scale}) translateY(${translateY}px)`,
+          transformOrigin: "50% 20%",
+          transition: "transform 0.05s linear",
+        }}
+      />
+      {/* left spotlight switches on first, on page load */}
+      <div
+        className="spotlightOn"
+        style={{
+          position: "absolute", top: 0, left: 0, width: "55%", height: "30%",
+          background: "radial-gradient(ellipse at 8% 3%, rgba(255,255,255,0.5), transparent 60%)",
+          animationDelay: "0.3s",
+        }}
+      />
+      {/* right spotlight switches on a beat later */}
+      <div
+        className="spotlightOn"
+        style={{
+          position: "absolute", top: 0, right: 0, width: "55%", height: "30%",
+          background: "radial-gradient(ellipse at 92% 3%, rgba(255,255,255,0.5), transparent 60%)",
+          animationDelay: "0.9s",
+        }}
+      />
+      {/* dark veil lifts once both lights are on, revealing the carpet and press line */}
+      <div className="veilLift" style={{ position: "absolute", inset: 0, background: "#000000", pointerEvents: "none" }} />
+      {/* camera flashes, blinking continuously once revealed */}
+      <div>
+        {flashSpots.map((f, i) => (
+          <div
+            key={i}
+            className="pap-flash"
+            style={{
+              position: "absolute",
+              left: `${f.x}%`,
+              top: `${f.y}%`,
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              background: "#FFFFFF",
+              transform: "translate(-50%,-50%)",
+              animationDelay: `${1.8 + (i * 733) % 4000 / 1000}s`,
+            }}
+          />
+        ))}
+      </div>
+      {/* slow diagonal shine sweeping across the whole scene, for extra shimmer */}
+      <div className="heroShine" aria-hidden="true" />
+      {/* bottom fade so page content sits cleanly on top */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6) 86%, #000000 100%)",
+        }}
+      />
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// FlipCard — real 3D rotateY flip, custom line icon on front.
+// ---------------------------------------------------------------------------
+const FlipCard = ({ title, copy, icon }) => {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <div onClick={() => setFlipped((f) => !f)} style={{ perspective: 900, height: 168, cursor: "pointer" }}>
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          transformStyle: "preserve-3d",
+          transition: "transform 0.65s cubic-bezier(.2,.8,.2,1)",
+          transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backfaceVisibility: "hidden",
+            background: "linear-gradient(155deg, #1A0507 0%, #3A040A 100%)",
+            border: "1px solid rgba(201,154,58,0.3)",
+            borderRadius: 10,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 18,
+            boxShadow: "0 14px 30px rgba(0,0,0,0.5)",
+          }}
+        >
+          <Icon name={icon} size={28} />
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 15.5, color: "#F1E9E4", textAlign: "center", fontWeight: 600, marginTop: 12 }}>
+            {title}
+          </div>
+          <div className="label" style={{ fontSize: 7.5, color: "#C4C9CD", marginTop: 10 }}>Tap to read</div>
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backfaceVisibility: "hidden",
+            transform: "rotateY(180deg)",
+            background: "linear-gradient(155deg, #C4C9CD 0%, #7E848A 100%)",
+            borderRadius: 10,
+            display: "flex",
+            alignItems: "center",
+            padding: 18,
+            boxShadow: "0 14px 30px rgba(0,0,0,0.5)",
+          }}
+        >
+          <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 400, fontSize: 12, color: "#1A0507", lineHeight: 1.55, margin: 0 }}>
+            {copy}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Coverflow — real 3D perspective card carousel.
+// ---------------------------------------------------------------------------
+const Coverflow = ({ items, renderCard, cardW = 210, height = 280 }) => {
+  const trackRef = useRef(null);
+  const [scrollX, setScrollX] = useState(0);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const onScroll = () => setScrollX(el.scrollLeft);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <div
+      ref={trackRef}
+      style={{
+        display: "flex",
+        gap: 20,
+        overflowX: "auto",
+        padding: `20px ${480 / 2 - cardW / 2}px 20px`,
+        scrollSnapType: "x mandatory",
+      }}
+    >
+      {items.map((it, i) => {
+        const cardCenter = i * (cardW + 20) + cardW / 2;
+        const viewportCenter = scrollX + (typeof window !== "undefined" ? Math.min(window.innerWidth, 480) : 400) / 2 - (480 / 2 - cardW / 2);
+        const dist = (cardCenter - viewportCenter) / cardW;
+        const scale = Math.max(0.86, 1 - Math.abs(dist) * 0.1);
+        const opacity = Math.max(0.55, 1 - Math.abs(dist) * 0.22);
+        return (
+          <div
+            key={i}
+            style={{
+              minWidth: cardW,
+              height,
+              scrollSnapAlign: "center",
+              transform: `scale(${scale})`,
+              transition: "transform 0.05s linear",
+              opacity,
+              flexShrink: 0,
+            }}
+          >
+            {renderCard(it, i)}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const StageButton = ({ children, href = "#" }) => {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <a
+      href={href}
+      onMouseDown={() => setPressed(true)}
+      onMouseUp={() => setPressed(false)}
+      onMouseLeave={() => setPressed(false)}
+      onTouchStart={() => setPressed(true)}
+      onTouchEnd={() => setPressed(false)}
+      className="label shimmerBtn"
+      style={{
+        position: "relative",
+        display: "inline-block",
+        overflow: "hidden",
+        fontSize: 11,
+        padding: "16px 34px",
+        color: "#161616",
+        textDecoration: "none",
+        background: "linear-gradient(180deg, #FFFFFF, #D8DBDD 45%, #F4F6F8 55%, #ABB0B4)",
+        borderRadius: 3,
+        transform: pressed ? "translateY(4px)" : "translateY(0)",
+        boxShadow: pressed ? "0 2px 0 #6A6E72, 0 4px 10px rgba(0,0,0,0.4)" : "0 6px 0 #6A6E72, 0 14px 30px rgba(200,205,210,0.35)",
+        transition: "transform 0.08s ease, box-shadow 0.08s ease",
+      }}
+    >
+      <span style={{ position: "relative", zIndex: 1 }}>{children}</span>
+      <span className="shimmerSweep" aria-hidden="true" />
+    </a>
+  );
+};
+
+// FAQ accordion row
+const FaqRow = ({ q, a }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      onClick={() => setOpen((o) => !o)}
+      style={{
+        borderBottom: "1px solid rgba(201,154,58,0.18)",
+        padding: "18px 4px",
+        cursor: "pointer",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 14.5, color: "#F1E9E4", fontWeight: 600 }}>{q}</div>
+        <div style={{ transform: open ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.3s ease", flexShrink: 0 }}>
+          <Icon name="chevron" size={16} />
+        </div>
+      </div>
+      <div
+        style={{
+          maxHeight: open ? 200 : 0,
+          overflow: "hidden",
+          transition: "max-height 0.4s ease",
+        }}
+      >
+        <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: 13, color: "#B99F94", lineHeight: 1.7, marginTop: 12 }}>{a}</p>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// AmbientTwinkles — a fixed sparkle layer that lives above the ENTIRE scroll,
+// not just the hero. This is what makes the bling feel continuous rather
+// than confined to one section.
+// ---------------------------------------------------------------------------
+const AmbientTwinkles = () => {
+  const stars = useRef(
+    Array.from({ length: 22 }).map((_, i) => ({
+      left: (i * 37 + (i % 5) * 11) % 100,
+      top: (i * 53 + (i % 7) * 13) % 100,
+      size: 3 + (i % 4) * 2,
+      delay: (i * 0.37) % 3.6,
+      dur: 2.4 + (i % 5) * 0.5,
+    }))
+  ).current;
+  return (
+    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 3, overflow: "hidden" }} aria-hidden="true">
+      {stars.map((s, i) => (
+        <svg
+          key={i}
+          className="ambientTwinkle"
+          width={s.size}
+          height={s.size}
+          viewBox="0 0 24 24"
+          style={{
+            position: "absolute",
+            left: `${s.left}%`,
+            top: `${s.top}%`,
+            animationDelay: `${s.delay}s`,
+            animationDuration: `${s.dur}s`,
+          }}
+        >
+          <path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#EDEFF1" />
+        </svg>
+      ))}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// RunwayLine — a thin glowing thread that runs the full height of the page,
+// with a lit point that travels down it as you scroll. This is the visual
+// spine that ties every section into one continuous walk instead of a
+// stack of separate slides.
+// ---------------------------------------------------------------------------
+const RunwayLine = ({ progress }) => (
+  <div
+    aria-hidden="true"
+    style={{
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: "50%",
+      width: 1,
+      transform: "translateX(-50%)",
+      background: "linear-gradient(180deg, rgba(196,201,205,0) 0%, rgba(196,201,205,0.16) 6%, rgba(196,201,205,0.16) 94%, rgba(196,201,205,0) 100%)",
+      zIndex: 1,
+      pointerEvents: "none",
+    }}
+  >
+    <div
+      style={{
+        position: "absolute",
+        left: "50%",
+        top: `${progress * 100}%`,
+        width: 6,
+        height: 6,
+        borderRadius: "50%",
+        transform: "translate(-50%,-50%)",
+        background: "#F4F6F8",
+        boxShadow: "0 0 8px 2px rgba(244,246,248,0.9), 0 0 22px 6px rgba(196,201,205,0.5)",
+        transition: "top 0.05s linear",
+      }}
+    />
+  </div>
+);
+
+function RedCarpetStage() {
+  const [scrollY, setScrollY] = useState(0);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  useEffect(() => {
+    const onScroll = () => {
+      setScrollY(window.scrollY);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+
+  // scroll is locked for the length of the intro sequence, so people always
+  // see both spotlights switch on and the veil lift before they can move on
+  const INTRO_MS = 2700;
+  const [introLocked, setIntroLocked] = useState(true);
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const preventScroll = (e) => e.preventDefault();
+    window.addEventListener("wheel", preventScroll, { passive: false });
+    window.addEventListener("touchmove", preventScroll, { passive: false });
+    const t = setTimeout(() => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("wheel", preventScroll);
+      window.removeEventListener("touchmove", preventScroll);
+      setIntroLocked(false);
+    }, INTRO_MS);
+    return () => {
+      clearTimeout(t);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("wheel", preventScroll);
+      window.removeEventListener("touchmove", preventScroll);
+    };
+  }, []);
+
+  const heroProgress = Math.min(scrollY / 700, 1);
+
+  const services = [
+    { title: "Production", icon: "clapper", copy: "Campaign shoots, short films, music videos, TVCs, and FLIP content, produced end to end." },
+    { title: "Shows & Concerts", icon: "trophy", copy: "Award shows, Sunburn-scale concerts, destination shows, fashion shows, and sport events." },
+    { title: "Retail & Launches", icon: "spark", copy: "Brand launches and product launches staged with genuine theatre and a real sense of occasion." },
+    { title: "Conferences & Roadshows", icon: "mic", copy: "Conferences, meets, and multi-city roadshows, run with the same discipline as a premiere." },
+    { title: "Visual Merchandising", icon: "building", copy: "In-store and event visual merchandising that carries the brand through to the last detail." },
+    { title: "Artist Management", icon: "camera", copy: "Actors, singers, anchors, comedians, and motivational speakers, booked and managed end to end." },
+  ];
+
+  const stats = [
+    { n: "500+", l: "Top Brands" },
+    { n: "5,000+", l: "Events" },
+    { n: "8,000+", l: "Shoots" },
+    { n: "9,000+", l: "Clients" },
+  ];
+
+  const work = [
+    { city: "Mumbai", label: "Cine Icons Gala" },
+    { city: "Dubai", label: "Horizon Fashion Week" },
+    { city: "London", label: "Meridian Premiere" },
+    { city: "Singapore", label: "Apex Summit" },
+    { city: "New York", label: "Vantage Launch" },
+  ];
+
+  const process = [
+    { n: "01", t: "Brief & Concept", d: "We learn the occasion, the audience, and the moment you want people to remember." },
+    { n: "02", t: "Design & Permits", d: "Staging, lighting, press logistics, and every permit sorted before load-in." },
+    { n: "03", t: "Production Day", d: "Full run-of-show, live coordination, and a team that doesn't need reminding twice." },
+    { n: "04", t: "Wrap & Report", d: "Press coverage, footage, and a debrief on what worked for the next one." },
+  ];
+
+  const testimonials = [
+    { quote: "They ran our premiere like it was their own film. Every press beat landed on time.", name: "S. Kapoor", role: "Studio Head, Mumbai" },
+    { quote: "Our product launch finally felt like an event, not a meeting with catering.", name: "R. Alavi", role: "VP Marketing, Dubai" },
+    { quote: "Eighteen years of award shows and I've never had a smoother backstage.", name: "T. Ellison", role: "Show Producer, London" },
+    { quote: "They treated our leadership summit with the same precision as a red carpet.", name: "M. Tan", role: "COO, Singapore" },
+  ];
+
+  const clients = [
+    GODREJ_SRC, TVS_SRC, LT_SRC, RPG_SRC, SBI_SRC, JNJ_SRC,
+    ASIANPAINTS_SRC, MCDONALDS_SRC, DOMINOS_SRC, IBJA_SRC, GITANJALI_SRC, TITAN_SRC,
+    FBB_SRC, MAINLANDCHINA_SRC, BIGBAZAAR_SRC, HOPPIPOLA_SRC, VODAFONE_SRC, FORTIS_SRC,
+  ];
+
+  const press = [PRESS_FILMFARE_SRC, PRESS_IPL_SRC, PRESS_SUNBURN_SRC];
+
+  const gallery = [
+    { src: GALLERY1_SRC, caption: "Brand Factory activation" },
+    { src: GALLERY2_SRC, caption: "Live stage performance" },
+    { src: G_AMITABH_SRC, caption: "Talent meet & greet" },
+    { src: G_CRICKET_SRC, caption: "Stadium-scale production" },
+    { src: G_JACKET_SRC, caption: "Fashion showcase" },
+    { src: G_CAPRESE_SRC, caption: "Runway production" },
+    { src: G_SPARK_SRC, caption: "Spark 2017 conference" },
+    { src: G_IBJA_SRC, caption: "IBJA Gold press event" },
+  ];
+
+  const faqs = [
+    { q: "How far in advance should we book?", d: "For premieres and award shows, 8–12 weeks. Corporate launches can move faster, 3–4 weeks, but earlier always gives us more room on permits and press." },
+    { q: "Do you handle press accreditation?", d: "Yes, full press list management, accreditation, step-and-repeat branding, and on-ground media coordination are all part of our standard scope." },
+    { q: "Can you produce events outside India?", d: "We run productions across Mumbai, Dubai, London, and Singapore, with a network that extends further for one-off international bookings." },
+    { q: "What's included in a corporate package?", d: "Staging, lighting, run-of-show, talent or speaker logistics, and a dedicated production lead from first brief to wrap report." },
+  ];
+
+  const haloRotate = (scrollY * 0.05) % 360;
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        fontFamily: "'Playfair Display', 'Georgia', serif",
+        background: "#120707",
+        color: "#F1E9E4",
+        overflowX: "hidden",
+        maxWidth: 480,
+        margin: "0 auto",
+        boxShadow: "0 0 60px rgba(0,0,0,0.6)",
+      }}
+    >
+      <style>{`
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; }
+        .label { font-family: 'Jost', sans-serif; letter-spacing: 0.24em; text-transform: uppercase; }
+        a { color: inherit; }
+        input, textarea { font-family: 'Jost', sans-serif; }
+        ::selection { background: #7A0C13; color: #F1E9E4; }
+        ::-webkit-scrollbar { display: none; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-25%); } }
+        .pap-flash { opacity: 0; animation: papTwinkle 4s ease-in-out infinite; }
+        @keyframes papTwinkle {
+          0%, 100% { opacity: 0; transform: translate(-50%,-50%) scale(0.6); }
+          90% { opacity: 0; transform: translate(-50%,-50%) scale(0.6); }
+          93% { opacity: 1; transform: translate(-50%,-50%) scale(2.8); filter: drop-shadow(0 0 8px #FFFFFF) drop-shadow(0 0 20px #F4F6F8); }
+          97% { opacity: 0.25; transform: translate(-50%,-50%) scale(1); }
+        }
+        .spotlightOn { opacity: 0; animation: spotlightOnKey 0.7s ease-out forwards; }
+        @keyframes spotlightOnKey { from { opacity: 0; } to { opacity: 1; } }
+        .veilLift { opacity: 1; animation: veilLiftKey 1.1s ease-out forwards; animation-delay: 1.4s; }
+        @keyframes veilLiftKey { from { opacity: 1; } to { opacity: 0; } }
+        .shimmerSweep {
+          position: absolute;
+          top: 0; left: -60%;
+          width: 40%; height: 100%;
+          background: linear-gradient(115deg, transparent, rgba(255,255,255,0.85), transparent);
+          transform: skewX(-20deg);
+          animation: shimmerSweepKey 2.8s ease-in-out infinite;
+        }
+        @keyframes shimmerSweepKey {
+          0%, 25% { left: -60%; }
+          75%, 100% { left: 130%; }
+        }
+        .twinkleStar { animation: twinkleStarKey 2.4s ease-in-out infinite; }
+        @keyframes twinkleStarKey {
+          0%, 100% { opacity: 0.2; transform: scale(0.7) rotate(0deg); }
+          50% { opacity: 1; transform: scale(1.25) rotate(20deg); filter: drop-shadow(0 0 5px #FFFFFF); }
+        }
+        .heroShine {
+          position: absolute;
+          top: 0; left: -70%;
+          width: 40%; height: 100%;
+          background: linear-gradient(115deg, transparent, rgba(255,255,255,0.14), transparent);
+          transform: skewX(-20deg);
+          animation: heroShineKey 6s ease-in-out infinite;
+          pointer-events: none;
+        }
+        @keyframes heroShineKey {
+          0%, 40% { left: -70%; }
+          70%, 100% { left: 140%; }
+        }
+        @keyframes sparkleTwinkle {
+          0%, 100% { opacity: 0.15; transform: translate(-50%,-50%) scale(0.7) rotate(0deg); }
+          50% { opacity: 1; transform: translate(-50%,-50%) scale(1.15) rotate(20deg); filter: drop-shadow(0 0 4px #FFFFFF); }
+        }
+        .ambientTwinkle { opacity: 0.12; animation-name: ambientTwinkleKey; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+        @keyframes ambientTwinkleKey {
+          0%, 100% { opacity: 0.08; transform: scale(0.6); }
+          50% { opacity: 0.85; transform: scale(1.3); filter: drop-shadow(0 0 4px #F4F6F8); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+      `}</style>
+
+      <RunwayLine progress={scrollProgress} />
+      <AmbientTwinkles />
+
+      {/* ================= NAV ================= */}
+      <nav
+        style={{
+          position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center",
+          padding: "14px 20px",
+          background: scrollY > 30 ? "rgba(10,5,5,0.92)" : "transparent",
+          backdropFilter: scrollY > 30 ? "blur(10px)" : "none",
+          borderBottom: scrollY > 30 ? "1px solid rgba(201,154,58,0.18)" : "1px solid transparent",
+          transition: "all 0.35s ease",
+        }}
+      >
+        <div className="label" style={{ position: "absolute", right: 20, fontSize: 9.5, padding: "9px 14px", border: "1px solid rgba(201,154,58,0.4)", color: "#C4C9CD" }}>
+          Menu
+        </div>
+      </nav>
+
+      {/* ================= HERO — real carpet photo ================= */}
+      <section style={{ position: "relative", minHeight: "94vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "0 20px 60px", overflow: "hidden" }}>
+        <HeroCarpetScene progress={heroProgress} />
+
+        <div style={{ position: "absolute", top: "6%", left: 0, right: 0, width: "100%", display: "flex", justifyContent: "center", textAlign: "center" }}>
+          <Reveal>
+            <div style={{ position: "relative", width: "160px", maxWidth: "46vw", margin: "0 auto" }}>
+              <img
+                src={LOGO_SRC}
+                alt="Red Carpet Production Worldwide"
+                style={{ width: "100%", height: "auto", display: "block", filter: "drop-shadow(0 10px 24px rgba(0,0,0,0.7))" }}
+              />
+              <svg className="twinkleStar" width="16" height="16" viewBox="0 0 24 24" style={{ position: "absolute", left: "2%", top: "40%" }}>
+                <path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#FFFFFF" />
+              </svg>
+            </div>
+          </Reveal>
+        </div>
+
+        <Reveal delay={0.16}>
+          <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: 15, color: "#F1E4DA", maxWidth: 320, textAlign: "center", margin: "0 auto", lineHeight: 1.7, textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>
+            From premieres to product launches to boardrooms, the carpet rolls out for you.
+          </p>
+        </Reveal>
+
+        <Reveal delay={0.3}>
+          <div style={{ marginTop: 26 }}>
+            <StageButton href="#contact">Create Your Moment</StageButton>
+          </div>
+        </Reveal>
+
+        <div
+          className="label"
+          style={{
+            position: "absolute", bottom: 16, fontSize: 8.5, color: "rgba(241,233,228,0.55)", letterSpacing: "0.3em",
+            opacity: introLocked ? 0 : 1,
+            transition: "opacity 0.5s ease",
+          }}
+        >
+          Scroll to walk in ↓
+        </div>
+      </section>
+
+      {/* ================= EVENT TYPES — horizontal marquee, what we do ================= */}
+      <div style={{ position: "relative", zIndex: 2, padding: "14px 0", overflow: "hidden" }}>
+        <div className="label" style={{ display: "flex", gap: 30, whiteSpace: "nowrap", fontSize: 11, color: "#C9A99C", animation: "marquee 22s linear infinite", width: "max-content" }}>
+          {Array(4)
+            .fill(["Production", "Shows & Concerts", "Retail & Launches", "Conferences & Roadshows", "Visual Merchandising", "Artist Management"])
+            .flat()
+            .map((t, i) => (
+              <span key={i}>{t} ·</span>
+            ))}
+        </div>
+      </div>
+
+      {/* ================= CLIENT MARQUEE — real logos ================= */}
+      <div style={{ position: "relative", zIndex: 2, padding: "16px 0", overflow: "hidden" }}>
+        <div className="label" style={{ fontSize: 8, color: "#7A655C", textAlign: "center", marginBottom: 10 }}>Trusted By</div>
+        <div style={{ display: "flex", gap: 22, whiteSpace: "nowrap", animation: "marquee 30s linear infinite", width: "max-content" }}>
+          {Array(3).fill(clients).flat().map((src, i) => (
+            <div key={i} style={{ background: "#F1E9E4", borderRadius: 4, padding: "8px 12px", display: "flex", alignItems: "center", flexShrink: 0 }}>
+              <img src={src} alt="" style={{ height: 26, width: "auto", display: "block" }} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ================= GALLERY — real event photos, 3D coverflow ================= */}
+      <section style={{ padding: "40px 0 10px" }}>
+        <Reveal>
+          <div style={{ textAlign: "center", marginBottom: 8, padding: "0 22px" }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>From The Field</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>On Site, On Stage</h2>
+          </div>
+        </Reveal>
+        <Coverflow
+          items={gallery}
+          cardW={230}
+          height={260}
+          renderCard={(g) => (
+            <div style={{ width: "100%", height: "100%", borderRadius: 8, overflow: "hidden", position: "relative", border: "1px solid rgba(201,154,58,0.25)", boxShadow: "0 18px 36px rgba(0,0,0,0.5)" }}>
+              <img src={g.src} alt={g.caption} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(10,5,5,0.85), transparent 45%)" }} />
+              <div className="label" style={{ position: "absolute", bottom: 14, left: 14, right: 14, fontSize: 9, color: "#F1E9E4", letterSpacing: "0.14em" }}>{g.caption}</div>
+            </div>
+          )}
+        />
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe to browse</div>
+      </section>
+
+      {/* ================= STATS ================= */}
+      <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, padding: "40px 20px" }}>
+        {stats.map((s, i) => (
+          <Reveal delay={i * 0.06} key={s.l}>
+            <div style={{ background: "linear-gradient(155deg, #1A0507, #2E0509)", border: "1px solid rgba(201,154,58,0.25)", borderRadius: 8, padding: "20px 12px", textAlign: "center", boxShadow: "0 10px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)" }}>
+              <div style={{ fontSize: 26, fontWeight: 700, color: "#EDEFF1" }}>{s.n}</div>
+              <div className="label" style={{ fontSize: 8.5, color: "#B99F94", marginTop: 6 }}>{s.l}</div>
+            </div>
+          </Reveal>
+        ))}
+      </section>
+
+      {/* ================= ABOUT ================= */}
+      <section style={{ padding: "0 20px 50px" }}>
+        <Reveal>
+          <div style={{ background: "linear-gradient(160deg, rgba(122,12,19,0.18), rgba(10,5,5,0.4))", border: "1px solid rgba(201,154,58,0.2)", borderRadius: 10, padding: "28px 24px" }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 14 }}>The Studio</div>
+            <h2 style={{ fontSize: 23, fontWeight: 600, lineHeight: 1.3, margin: 0, color: "#F1E9E4" }}>
+              Two worlds, one entrance: glamour and business, staged the same way.
+            </h2>
+            <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, color: "#C9B2A8", lineHeight: 1.85, marginTop: 18, fontSize: 14 }}>
+              Nearly two decades staging premieres and Fortune-500 launches with the same discipline — permits, press logistics, run-of-show — so the only thing anyone remembers is the walk itself.
+            </p>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ================= SERVICES — flip cards ================= */}
+      <section style={{ padding: "0 0 50px" }}>
+        <Reveal>
+          <div style={{ textAlign: "center", marginBottom: 8, padding: "0 22px" }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ animationDelay: "0.4s" }}><path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#C4C9CD" /></svg>What We Produce</div>
+            <h2 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 6px", color: "#F1E9E4" }}>Six Stages, One Standard</h2>
+            <p className="label" style={{ fontSize: 8, color: "#7A655C", fontWeight: 400, letterSpacing: "0.12em" }}>tap a card to flip it</p>
+          </div>
+        </Reveal>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "20px 20px 0" }}>
+          {services.map((s, i) => (
+            <Reveal delay={i * 0.05} key={s.title}>
+              <FlipCard title={s.title} copy={s.copy} icon={s.icon} />
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= PROCESS ================= */}
+      <section style={{ padding: "0 20px 54px" }}>
+        <Reveal>
+          <div style={{ textAlign: "center", marginBottom: 30 }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>How We Work</div>
+            <h2 style={{ fontSize: 24, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>From Brief To Curtain Up</h2>
+          </div>
+        </Reveal>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          {process.map((p, i) => (
+            <Reveal delay={i * 0.08} key={p.n}>
+              <div style={{ display: "flex", gap: 16, padding: "16px 4px", borderLeft: "2px solid rgba(201,154,58,0.3)", paddingLeft: 18 }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: "#C4C9CD", fontFamily: "'Playfair Display', serif", minWidth: 34 }}>{p.n}</div>
+                <div>
+                  <div style={{ fontSize: 15.5, fontWeight: 600, color: "#F1E9E4", marginBottom: 4 }}>{p.t}</div>
+                  <div style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: 12.5, color: "#B99F94", lineHeight: 1.65 }}>{p.d}</div>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= WORK — 3D coverflow ================= */}
+      <section style={{ padding: "0 0 20px" }}>
+        <Reveal>
+          <div style={{ textAlign: "center", padding: "0 22px" }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ animationDelay: "0.4s" }}><path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#C4C9CD" /></svg>Recent Arrivals</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>Selected Productions</h2>
+          </div>
+        </Reveal>
+        <Coverflow
+          items={work}
+          renderCard={(w) => (
+            <div style={{ width: "100%", height: "100%", borderRadius: 4, overflow: "hidden", position: "relative", background: "linear-gradient(200deg, #3A040A, #7A0C13 55%, #1A0304)", border: "1px solid rgba(201,154,58,0.35)", boxShadow: "0 20px 40px rgba(0,0,0,0.55)" }}>
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(10,5,5,0.9), transparent 55%)" }} />
+              <div style={{ position: "absolute", bottom: 20, left: 20, right: 20 }}>
+                <div className="label" style={{ fontSize: 9, color: "#C4C9CD", marginBottom: 6 }}>{w.city}</div>
+                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 19, color: "#F1E9E4" }}>{w.label}</div>
+              </div>
+            </div>
+          )}
+        />
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe to browse</div>
+      </section>
+
+      {/* ================= TESTIMONIALS — 3D coverflow ================= */}
+      <section style={{ padding: "40px 0 20px" }}>
+        <Reveal>
+          <div style={{ textAlign: "center", padding: "0 22px" }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ animationDelay: "0.4s" }}><path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#C4C9CD" /></svg>Client Words</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>What Walking With Us Feels Like</h2>
+          </div>
+        </Reveal>
+        <Coverflow
+          items={testimonials}
+          cardW={230}
+          height={210}
+          renderCard={(t) => (
+            <div style={{ width: "100%", height: "100%", borderRadius: 8, padding: "22px 20px", background: "linear-gradient(155deg, #1A0507, #2E0509)", border: "1px solid rgba(201,154,58,0.25)", boxShadow: "0 16px 34px rgba(0,0,0,0.5)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              <div>
+                <Icon name="quote" size={22} />
+                <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontStyle: "italic", fontSize: 13, color: "#E4D7CF", lineHeight: 1.6, marginTop: 10 }}>
+                  {t.quote}
+                </p>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "#F1E9E4" }}>{t.name}</div>
+                <div className="label" style={{ fontSize: 7.5, color: "#C4C9CD", marginTop: 3 }}>{t.role}</div>
+              </div>
+            </div>
+          )}
+        />
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe for more</div>
+      </section>
+
+      {/* ================= PRESS — real logos ================= */}
+      <section style={{ padding: "40px 20px 50px", textAlign: "center" }}>
+        <Reveal>
+          <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 18 }}>As Featured In</div>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "16px 26px" }}>
+            {press.map((src, i) => (
+              <div key={i} style={{ background: "#F1E9E4", borderRadius: 4, padding: "10px 14px" }}>
+                <img src={src} alt="" style={{ height: 22, width: "auto", display: "block" }} />
+              </div>
+            ))}
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ================= FAQ ================= */}
+      <section style={{ padding: "0 22px 54px" }}>
+        <Reveal>
+          <div style={{ textAlign: "center", marginBottom: 22 }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>Questions</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>Before You Book</h2>
+          </div>
+        </Reveal>
+        <div>
+          {faqs.map((f, i) => (
+            <Reveal delay={i * 0.05} key={f.q}>
+              <FaqRow q={f.q} a={f.d} />
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= CONTACT — form ================= */}
+      <section id="contact" style={{ padding: "20px 22px 70px", position: "relative" }}>
+        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 90% 60% at 50% 30%, rgba(122,12,19,0.22), transparent 70%)", pointerEvents: "none" }} />
+        <Reveal>
+          <div style={{ textAlign: "center", marginBottom: 26 }}>
+            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 16 }}>Let's Build The Walk</div>
+            <h2 style={{ fontSize: 25, fontWeight: 700, margin: "0 auto", lineHeight: 1.3, color: "#F1E9E4" }}>
+              Tell us the date.<br />We'll light the stage.
+            </h2>
+          </div>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <input placeholder="Your name" style={{ background: "rgba(26,5,7,0.6)", border: "1px solid rgba(201,154,58,0.3)", borderRadius: 4, padding: "14px 16px", color: "#F1E9E4", fontSize: 13.5 }} />
+            <input placeholder="Email address" style={{ background: "rgba(26,5,7,0.6)", border: "1px solid rgba(201,154,58,0.3)", borderRadius: 4, padding: "14px 16px", color: "#F1E9E4", fontSize: 13.5 }} />
+            <input placeholder="Event type (premiere, launch, summit...)" style={{ background: "rgba(26,5,7,0.6)", border: "1px solid rgba(201,154,58,0.3)", borderRadius: 4, padding: "14px 16px", color: "#F1E9E4", fontSize: 13.5 }} />
+            <textarea placeholder="Tell us about the occasion" rows={4} style={{ background: "rgba(26,5,7,0.6)", border: "1px solid rgba(201,154,58,0.3)", borderRadius: 4, padding: "14px 16px", color: "#F1E9E4", fontSize: 13.5, resize: "none" }} />
+            <div style={{ textAlign: "center", marginTop: 8 }}>
+              <StageButton href="#">Send Enquiry</StageButton>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ================= FOOTER ================= */}
+      <footer style={{ position: "relative", zIndex: 2, padding: "30px 22px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
+        <div style={{ position: "relative", display: "inline-block" }}>
+          <img src={LOGO_SRC} alt="Red Carpet Production Worldwide" style={{ height: 30, width: "auto", display: "block" }} />
+          <svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ position: "absolute", left: "2%", top: "40%" }}>
+            <path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#FFFFFF" />
+          </svg>
+        </div>
+        <div className="label" style={{ fontSize: 9, color: "#7A655C", textAlign: "center" }}>
+          © 2026 · Mumbai · Dubai · London · Singapore
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default RedCarpetStage;
