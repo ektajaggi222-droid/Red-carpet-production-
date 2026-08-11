@@ -136,21 +136,52 @@ function useReveal() {
   return [ref, visible];
 }
 
-const Reveal = ({ children, delay = 0 }) => {
+// Arrival from depth, not from below. Sliding up 24px says "a list is
+// loading"; starting small, dim and out of focus says the thing was far away
+// and you have travelled to it. `depth` scales how far off it starts, so a
+// heading can drift in from further out than the text under it.
+const Reveal = ({ children, delay = 0, depth = 1 }) => {
   const [ref, visible] = useReveal();
+  const ease = "cubic-bezier(.16,.84,.28,1)";
   return (
     <div
       ref={ref}
       style={{
         opacity: visible ? 1 : 0,
-        transform: visible ? "translateY(0)" : "translateY(24px)",
-        transition: `opacity 0.8s cubic-bezier(.16,.8,.24,1) ${delay}s, transform 0.8s cubic-bezier(.16,.8,.24,1) ${delay}s`,
+        transform: visible
+          ? "translateY(0) scale(1)"
+          : `translateY(${46 * depth}px) scale(${1 - 0.12 * depth})`,
+        filter: visible ? "blur(0px)" : `blur(${6 * depth}px)`,
+        transition:
+          `opacity 1.05s ${ease} ${delay}s, ` +
+          `transform 1.05s ${ease} ${delay}s, ` +
+          `filter 0.9s ${ease} ${delay}s`,
+        willChange: visible ? "auto" : "transform, opacity, filter",
       }}
     >
       {children}
     </div>
   );
 };
+
+// A local darkening of the sky, sized to whatever sits on top of it. Removing
+// the panels costs contrast, and putting the panels back would undo the point;
+// this restores legibility with a soft field that has no visible edge, so text
+// stays readable without being boxed.
+const Scrim = ({ children, strength = 0.72, spread = "78%" }) => (
+  <div style={{ position: "relative" }}>
+    <div
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: "-14% -8%",
+        background: `radial-gradient(ellipse at 50% 50%, rgba(5,4,10,${strength}) 0%, rgba(5,4,10,${strength * 0.72}) 42%, transparent ${spread})`,
+        pointerEvents: "none",
+      }}
+    />
+    <div style={{ position: "relative" }}>{children}</div>
+  </div>
+);
 
 // ---------------------------------------------------------------------------
 // Hero — the real carpet photo, scroll-driven dolly zoom, twinkling flashes.
@@ -275,15 +306,17 @@ const FlipCard = ({ title, copy, icon }) => {
             position: "absolute",
             inset: 0,
             backfaceVisibility: "hidden",
-            background: "linear-gradient(155deg, #1A0507 0%, #3A040A 100%)",
-            border: "1px solid rgba(201,154,58,0.3)",
+            // translucent, so the sky keeps showing through the card and it
+            // reads as something floating rather than a tile laid on top
+            background:
+              "radial-gradient(ellipse at 50% 40%, rgba(58,4,10,0.62), rgba(5,4,10,0.30) 72%)",
+            border: "1px solid rgba(201,154,58,0.16)",
             borderRadius: 10,
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",
             alignItems: "center",
             padding: 18,
-            boxShadow: "0 14px 30px rgba(0,0,0,0.5)",
           }}
         >
           <Icon name={icon} size={28} />
@@ -298,15 +331,19 @@ const FlipCard = ({ title, copy, icon }) => {
             inset: 0,
             backfaceVisibility: "hidden",
             transform: "rotateY(180deg)",
-            background: "linear-gradient(155deg, #C4C9CD 0%, #7E848A 100%)",
+            // the old face was light grey with dark text, which punched a hole
+            // in the night sky every time a card turned; keep the back in the
+            // same world as the front
+            background:
+              "radial-gradient(ellipse at 50% 40%, rgba(24,10,32,0.90), rgba(5,4,10,0.78) 76%)",
+            border: "1px solid rgba(201,154,58,0.22)",
             borderRadius: 10,
             display: "flex",
             alignItems: "center",
             padding: 18,
-            boxShadow: "0 14px 30px rgba(0,0,0,0.5)",
           }}
         >
-          <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 400, fontSize: 12, color: "#1A0507", lineHeight: 1.55, margin: 0 }}>
+          <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: 12.5, color: "#E4D7CF", lineHeight: 1.6, margin: 0 }}>
             {copy}
           </p>
         </div>
@@ -525,24 +562,50 @@ const Starfield = () => {
       });
     };
 
-    const paint = (t, scrollY) => {
+    const paint = (t, scrollY, vel) => {
       ctx.clearRect(0, 0, w, h);
 
+      const span = h + 40;
       for (const s of stars) {
-        // nearer stars slide further as the page moves: parallax depth
-        let y = s.y - (scrollY * s.depth * 0.06) % (h + 40);
-        if (y < -20) y += h + 40;
+        // Nearer stars slide further as the page moves: parallax depth.
+        // Wrapped with a true modulo rather than a single correction — a lone
+        // "if it went negative, add a span" only rescues one turn, so on a long
+        // page the fast layers drift off the bottom and the top of the sky
+        // empties out.
+        const y = ((((s.y - scrollY * s.depth * 0.06) % span) + span) % span) - 20;
 
         const tw = reduced ? 1 : 0.72 + 0.28 * Math.sin(t * 0.001 * s.speed + s.phase);
         const a = s.base * tw;
         const [r, g, b] = s.tint;
 
-        ctx.beginPath();
-        ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
-        ctx.arc(s.x, y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        // Move fast and the stars smear, the way a long exposure records
+        // travel. Nearer stars smear more, which is what sells it as depth
+        // rather than a blur filter over the whole sky.
+        // Capped low on purpose: past roughly 25px the sky stops reading as
+        // motion blur and starts reading as falling rain.
+        const streak = Math.min(Math.abs(vel) * s.depth * 0.16, 25);
 
-        if (s.cross) {
+        if (streak > 1.2) {
+          const dir = vel > 0 ? -1 : 1;
+          const g2 = ctx.createLinearGradient(s.x, y, s.x, y + streak * dir);
+          g2.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+          g2.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          ctx.strokeStyle = g2;
+          ctx.lineWidth = s.r * 1.6;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(s.x, y);
+          ctx.lineTo(s.x, y + streak * dir);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+          ctx.arc(s.x, y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // the lens flare only belongs on a point of light, not on a smear
+        if (s.cross && streak <= 1.2) {
           // soft halo plus a lens cross, the way a bright point actually flares
           const halo = ctx.createRadialGradient(s.x, y, 0, s.x, y, s.r * 7);
           halo.addColorStop(0, `rgba(${r},${g},${b},${a * 0.5})`);
@@ -583,9 +646,20 @@ const Starfield = () => {
 
     let raf = 0;
     let last = performance.now();
+    let lastY = window.scrollY;
+    let vel = 0;
     const loop = (t) => {
       const dt = Math.min(t - last, 48);
       last = t;
+
+      // Damped scroll velocity in px per frame. Smoothing matters more than
+      // accuracy here: raw deltas make the streaks strobe, while an eased
+      // value stretches on the push and relaxes back as you settle.
+      const y = window.scrollY;
+      const raw = ((y - lastY) / Math.max(dt, 1)) * 16;
+      lastY = y;
+      vel += (raw - vel) * 0.16;
+      if (Math.abs(vel) < 0.05) vel = 0;
 
       if (!reduced) {
         nextShooting -= dt;
@@ -609,20 +683,20 @@ const Starfield = () => {
         }
       }
 
-      paint(t, window.scrollY);
+      paint(t, window.scrollY, reduced ? 0 : vel);
       raf = requestAnimationFrame(loop);
     };
 
     build();
     if (reduced) {
-      paint(0, 0);
+      paint(0, 0, 0);
     } else {
       raf = requestAnimationFrame(loop);
     }
 
     const onResize = () => {
       build();
-      if (reduced) paint(0, 0);
+      if (reduced) paint(0, 0, 0);
     };
     window.addEventListener("resize", onResize);
     return () => {
@@ -958,11 +1032,14 @@ function RedCarpetStage() {
       {/* ================= STATS ================= */}
       <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, padding: "40px 20px" }}>
         {stats.map((s, i) => (
-          <Reveal delay={i * 0.06} key={s.l}>
-            <div style={{ background: "linear-gradient(155deg, #1A0507, #2E0509)", border: "1px solid rgba(201,154,58,0.25)", borderRadius: 8, padding: "20px 12px", textAlign: "center", boxShadow: "0 10px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)" }}>
-              <div style={{ fontSize: 26, fontWeight: 700, color: "#EDEFF1" }}>{s.n}</div>
-              <div className="label" style={{ fontSize: 8.5, color: "#B99F94", marginTop: 6 }}>{s.l}</div>
-            </div>
+          <Reveal delay={i * 0.06} depth={0.8} key={s.l}>
+            {/* no panel: the figure carries itself, lit rather than framed */}
+            <Scrim strength={0.55} spread="70%">
+              <div style={{ padding: "18px 10px", textAlign: "center" }}>
+                <div style={{ fontSize: 30, fontWeight: 700, color: "#EDEFF1", textShadow: "0 0 22px rgba(196,201,205,0.32), 0 2px 10px rgba(0,0,0,0.7)" }}>{s.n}</div>
+                <div className="label" style={{ fontSize: 8.5, color: "#B99F94", marginTop: 7 }}>{s.l}</div>
+              </div>
+            </Scrim>
           </Reveal>
         ))}
       </section>
@@ -970,15 +1047,17 @@ function RedCarpetStage() {
       {/* ================= ABOUT ================= */}
       <section style={{ padding: "0 20px 50px" }}>
         <Reveal>
-          <div style={{ background: "linear-gradient(160deg, rgba(122,12,19,0.18), rgba(10,5,5,0.4))", border: "1px solid rgba(201,154,58,0.2)", borderRadius: 10, padding: "28px 24px" }}>
-            <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 14 }}>The Studio</div>
-            <h2 style={{ fontSize: 23, fontWeight: 600, lineHeight: 1.3, margin: 0, color: "#F1E9E4" }}>
-              Two worlds, one entrance: glamour and business, staged the same way.
-            </h2>
-            <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, color: "#C9B2A8", lineHeight: 1.85, marginTop: 18, fontSize: 14 }}>
-              Nearly two decades staging premieres and Fortune-500 launches with the same discipline — permits, press logistics, run-of-show — so the only thing anyone remembers is the walk itself.
-            </p>
-          </div>
+          <Scrim strength={0.78}>
+            <div style={{ padding: "26px 20px" }}>
+              <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 14 }}>The Studio</div>
+              <h2 style={{ fontSize: 23, fontWeight: 600, lineHeight: 1.3, margin: 0, color: "#F1E9E4", textWrap: "balance" }}>
+                Two worlds, one entrance: glamour and business, staged the same way.
+              </h2>
+              <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, color: "#C9B2A8", lineHeight: 1.85, marginTop: 18, fontSize: 14 }}>
+                Nearly two decades staging premieres and Fortune-500 launches with the same discipline — permits, press logistics, run-of-show — so the only thing anyone remembers is the walk itself.
+              </p>
+            </div>
+          </Scrim>
         </Reveal>
       </section>
 
@@ -1034,8 +1113,10 @@ function RedCarpetStage() {
         <Coverflow
           items={work}
           renderCard={(w) => (
-            <div style={{ width: "100%", height: "100%", borderRadius: 4, overflow: "hidden", position: "relative", background: "linear-gradient(200deg, #3A040A, #7A0C13 55%, #1A0304)", border: "1px solid rgba(201,154,58,0.35)", boxShadow: "0 20px 40px rgba(0,0,0,0.55)" }}>
-              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(10,5,5,0.9), transparent 55%)" }} />
+            // no frame: a warm glow hanging in the dark, with the name on it
+            <div style={{ width: "100%", height: "100%", position: "relative" }}>
+              <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 62%, rgba(122,12,19,0.58) 0%, rgba(58,4,10,0.30) 46%, transparent 74%)" }} />
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(5,4,10,0.82), transparent 58%)" }} />
               <div style={{ position: "absolute", bottom: 20, left: 20, right: 20 }}>
                 <div className="label" style={{ fontSize: 9, color: "#C4C9CD", marginBottom: 6 }}>{w.city}</div>
                 <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 19, color: "#F1E9E4" }}>{w.label}</div>
@@ -1059,7 +1140,7 @@ function RedCarpetStage() {
           cardW={230}
           height={210}
           renderCard={(t) => (
-            <div style={{ width: "100%", height: "100%", borderRadius: 8, padding: "22px 20px", background: "linear-gradient(155deg, #1A0507, #2E0509)", border: "1px solid rgba(201,154,58,0.25)", boxShadow: "0 16px 34px rgba(0,0,0,0.5)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+            <div style={{ width: "100%", height: "100%", padding: "22px 18px", background: "radial-gradient(ellipse at 50% 45%, rgba(5,4,10,0.82) 0%, rgba(5,4,10,0.55) 55%, transparent 82%)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div>
                 <Icon name="quote" size={22} />
                 <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontStyle: "italic", fontSize: 13, color: "#E4D7CF", lineHeight: 1.6, marginTop: 10 }}>
