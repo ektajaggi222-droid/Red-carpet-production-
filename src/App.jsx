@@ -405,6 +405,211 @@ const Coverflow = ({ items, renderCard, cardW = 210, height = 280 }) => {
   );
 };
 
+// ---------------------------------------------------------------------------
+// GalaxyMap — the event gallery as a star chart.
+//
+// Each production is a star sitting in the field. Scroll sideways and the star
+// nearest the centre lights up, throws a leader line, and its dossier unfolds
+// on the end of it — the annotated-starmap language of a ship's console. The
+// others stay as anonymous points of light until you reach them, so the
+// section reads as a place you are moving through rather than a row of tiles.
+//
+// Positions are derived from the index rather than random, so a star does not
+// jump to a new place in the sky on every re-render.
+// ---------------------------------------------------------------------------
+const SLIDE_W = 244;
+const SLIDE_GAP = 26;
+const MAP_H = 430;
+const CARD_TOP = 132;
+
+const GalaxyMap = ({ items }) => {
+  const trackRef = useRef(null);
+  const [view, setView] = useState({ x: 0, w: 0 });
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const update = () => setView({ x: el.scrollLeft, w: el.clientWidth });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  // matches the CSS padding below, which is expressed as calc so the first
+  // paint is already centred instead of jumping once measured
+  const pad = (view.w - SLIDE_W) / 2;
+
+  return (
+    <div style={{ position: "relative" }}>
+      {/* the galaxy this constellation sits in */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: "-6% -14%",
+          pointerEvents: "none",
+          background:
+            "radial-gradient(ellipse 62% 34% at 32% 40%, rgba(86,64,150,0.24), transparent 68%)," +
+            "radial-gradient(ellipse 48% 26% at 74% 62%, rgba(122,12,19,0.24), transparent 66%)," +
+            "radial-gradient(ellipse 30% 18% at 52% 30%, rgba(210,196,255,0.10), transparent 70%)",
+          filter: "blur(6px)",
+        }}
+      />
+
+      <div
+        ref={trackRef}
+        style={{
+          display: "flex",
+          gap: SLIDE_GAP,
+          overflowX: "auto",
+          scrollSnapType: "x mandatory",
+          padding: `0 calc(50% - ${SLIDE_W / 2}px)`,
+          position: "relative",
+        }}
+      >
+        {items.map((it, i) => {
+          const centre = pad + i * (SLIDE_W + SLIDE_GAP) + SLIDE_W / 2;
+          const dist = view.w
+            ? (centre - (view.x + view.w / 2)) / (SLIDE_W + SLIDE_GAP)
+            : i === 0
+            ? 0
+            : 2;
+          const active = Math.max(0, Math.min(1, 1 - Math.abs(dist) * 1.25));
+
+          const starX = SLIDE_W / 2 + (((i * 53) % 62) - 31);
+          const starY = 28 + ((i * 29) % 22);
+          const dx = SLIDE_W / 2 - starX;
+          const dy = CARD_TOP - starY - 10;
+          const len = Math.hypot(dx, dy);
+
+          return (
+            <div
+              key={i}
+              style={{
+                minWidth: SLIDE_W,
+                width: SLIDE_W,
+                height: MAP_H,
+                flexShrink: 0,
+                scrollSnapAlign: "center",
+                position: "relative",
+              }}
+            >
+              {/* the leader line, drawn out from the star as it becomes active */}
+              <svg
+                aria-hidden="true"
+                width={SLIDE_W}
+                height={MAP_H}
+                style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+              >
+                <line
+                  x1={starX}
+                  y1={starY + 10}
+                  x2={SLIDE_W / 2}
+                  y2={CARD_TOP}
+                  stroke="rgba(201,201,229,0.55)"
+                  strokeWidth="1"
+                  strokeDasharray={len}
+                  strokeDashoffset={len * (1 - active)}
+                  style={{ transition: "stroke-dashoffset 0.35s ease-out" }}
+                />
+                <circle
+                  cx={SLIDE_W / 2}
+                  cy={CARD_TOP}
+                  r={2}
+                  fill="rgba(226,226,245,0.9)"
+                  opacity={active}
+                  style={{ transition: "opacity 0.35s ease-out" }}
+                />
+              </svg>
+
+              {/* the star itself */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  left: starX,
+                  top: starY,
+                  width: 0,
+                  height: 0,
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    left: "50%",
+                    top: "50%",
+                    width: 6 + active * 5,
+                    height: 6 + active * 5,
+                    marginLeft: -(3 + active * 2.5),
+                    marginTop: -(3 + active * 2.5),
+                    borderRadius: "50%",
+                    background: "#FFFDF7",
+                    boxShadow: `0 0 ${5 + active * 16}px ${1 + active * 4}px rgba(255,247,228,${0.45 + active * 0.5}), 0 0 ${16 + active * 30}px ${4 + active * 10}px rgba(196,170,255,${0.14 + active * 0.28})`,
+                    transition: "all 0.35s ease-out",
+                  }}
+                />
+              </div>
+
+              {/* the dossier on the end of the line */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: CARD_TOP,
+                  opacity: 0.16 + active * 0.84,
+                  transform: `scale(${0.9 + active * 0.1})`,
+                  filter: `blur(${(1 - active) * 3.2}px)`,
+                  transition: "opacity 0.35s ease-out, transform 0.35s ease-out, filter 0.35s ease-out",
+                }}
+              >
+                <div
+                  style={{
+                    height: 196,
+                    borderRadius: 6,
+                    overflow: "hidden",
+                    position: "relative",
+                    boxShadow: `0 18px 44px rgba(0,0,0,${0.35 + active * 0.3})`,
+                  }}
+                >
+                  <img
+                    src={it.src}
+                    alt={it.caption}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  />
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      background: "linear-gradient(0deg, rgba(5,4,10,0.72), transparent 52%)",
+                    }}
+                  />
+                </div>
+                <div
+                  className="label"
+                  style={{
+                    fontSize: 9,
+                    color: "#E8E4F2",
+                    letterSpacing: "0.18em",
+                    marginTop: 12,
+                    textAlign: "center",
+                  }}
+                >
+                  {it.caption}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const StageButton = ({ children, href = "#" }) => {
   const [pressed, setPressed] = useState(false);
   return (
@@ -925,48 +1130,87 @@ function RedCarpetStage() {
           zIndex: 50,
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
-          padding: "14px 20px",
+          // the chip is the only thing in here, so let flex place it at the
+          // end rather than absolutely positioning it out of flow
+          justifyContent: "flex-end",
+          // Clears the status bar and camera cutout. Without the safe-area
+          // inset the chip sits under the notch on a phone, which is what
+          // made it look like it was bleeding off the top edge.
+          padding: "calc(env(safe-area-inset-top, 0px) + 16px) 20px 16px",
           background: scrollY > 30 ? "rgba(5,4,10,0.82)" : "transparent",
           backdropFilter: scrollY > 30 ? "blur(12px)" : "none",
           borderBottom: scrollY > 30 ? "1px solid rgba(201,154,58,0.18)" : "1px solid transparent",
           transition: "background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease",
         }}
       >
-        <div
+        <button
+          type="button"
           className="label"
           style={{
-            position: "absolute",
-            right: 20,
             fontSize: 9.5,
-            padding: "9px 14px",
-            border: "1px solid rgba(201,154,58,0.4)",
+            padding: "10px 15px",
+            border: "1px solid rgba(201,154,58,0.45)",
+            borderRadius: 3,
             color: "#C4C9CD",
-            // legible over the bright part of the carpet photo before the
-            // nav picks up its own background on scroll
-            textShadow: "0 1px 6px rgba(0,0,0,0.8)",
+            // its own backing, so it stays readable against the bright part
+            // of the carpet before the nav picks up a background on scroll
+            background: "rgba(5,4,10,0.42)",
+            backdropFilter: "blur(6px)",
+            textShadow: "0 1px 6px rgba(0,0,0,0.85)",
+            cursor: "pointer",
+            font: "inherit",
+            letterSpacing: "0.24em",
+            textTransform: "uppercase",
+            lineHeight: 1,
           }}
         >
           Menu
-        </div>
+        </button>
       </nav>
 
       {/* ================= HERO — full-bleed carpet photo ================= */}
       <section style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "0 20px 60px", overflow: "hidden" }}>
         <HeroCarpetScene progress={heroProgress} />
 
-        <div style={{ position: "absolute", top: "6%", left: 0, right: 0, width: "100%", display: "flex", justifyContent: "center", textAlign: "center" }}>
+        <div style={{ position: "absolute", top: "9%", left: 0, right: 0, width: "100%", display: "flex", flexDirection: "column", alignItems: "center", padding: "0 24px", textAlign: "center" }}>
           <Reveal>
-            <div style={{ position: "relative", width: "160px", maxWidth: "46vw", margin: "0 auto" }}>
+            <div style={{ position: "relative", width: "182px", maxWidth: "52vw", margin: "0 auto" }}>
               <img
                 src={LOGO_SRC}
                 alt="Red Carpet Production Worldwide"
-                style={{ width: "100%", height: "auto", display: "block", filter: "drop-shadow(0 10px 24px rgba(0,0,0,0.7))" }}
+                style={{
+                  width: "100%",
+                  height: "auto",
+                  display: "block",
+                  // Optical centring. The artwork is geometrically centred in
+                  // its file, but the sparkles trailing off the upper right
+                  // stretch the bounding box that way, which leaves the
+                  // wordmark reading right of centre. Nudged back by a
+                  // percentage rather than pixels so it holds at any size.
+                  transform: "translateX(-4.4%)",
+                  filter: "drop-shadow(0 10px 24px rgba(0,0,0,0.7))",
+                }}
               />
-              <svg className="twinkleStar" width="16" height="16" viewBox="0 0 24 24" style={{ position: "absolute", left: "2%", top: "40%" }}>
-                <path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#FFFFFF" />
-              </svg>
             </div>
+          </Reveal>
+
+          {/* fills the gap the full-bleed hero opened up between mark and carpet */}
+          <Reveal delay={0.5} depth={0.5}>
+            <p
+              style={{
+                fontFamily: "'Playfair Display', serif",
+                fontStyle: "italic",
+                fontWeight: 500,
+                fontSize: 19,
+                lineHeight: 1.45,
+                color: "#F1E9E4",
+                margin: "22px 0 0",
+                textShadow: "0 2px 18px rgba(0,0,0,0.9), 0 0 34px rgba(122,12,19,0.5)",
+                textWrap: "balance",
+              }}
+            >
+              Where the stars come out.
+            </p>
           </Reveal>
         </div>
 
@@ -1006,27 +1250,16 @@ function RedCarpetStage() {
         </div>
       </div>
 
-      {/* ================= GALLERY — real event photos, 3D coverflow ================= */}
-      <section style={{ padding: "40px 0 10px" }}>
+      {/* ================= GALLERY — the work as a star chart ================= */}
+      <section style={{ padding: "52px 0 18px" }}>
         <Reveal>
-          <div style={{ textAlign: "center", marginBottom: 8, padding: "0 22px" }}>
+          <div style={{ textAlign: "center", marginBottom: 18, padding: "0 22px" }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>From The Field</div>
             <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>On Site, On Stage</h2>
           </div>
         </Reveal>
-        <Coverflow
-          items={gallery}
-          cardW={230}
-          height={260}
-          renderCard={(g) => (
-            <div style={{ width: "100%", height: "100%", borderRadius: 8, overflow: "hidden", position: "relative", border: "1px solid rgba(201,154,58,0.25)", boxShadow: "0 18px 36px rgba(0,0,0,0.5)" }}>
-              <img src={g.src} alt={g.caption} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(10,5,5,0.85), transparent 45%)" }} />
-              <div className="label" style={{ position: "absolute", bottom: 14, left: 14, right: 14, fontSize: 9, color: "#F1E9E4", letterSpacing: "0.14em" }}>{g.caption}</div>
-            </div>
-          )}
-        />
-        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe to browse</div>
+        <GalaxyMap items={gallery} />
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C", marginTop: 6 }}>swipe along the constellation</div>
       </section>
 
       {/* ================= STATS ================= */}
