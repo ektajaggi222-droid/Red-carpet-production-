@@ -115,6 +115,93 @@ const Icon = ({ name, size = 26, color = "#C4C9CD" }) => {
   }
 };
 
+// ---------------------------------------------------------------------------
+// Responsive scaffolding.
+//
+// The page was built as a fixed 480px column, so there is no breakpoint system
+// to extend — this is it. Two mechanisms, deliberately split:
+//
+//   useViewport  for decisions that change structure (how many columns, how
+//                many cards are in view, where the nav puts things). These
+//                have to be JS, because they change the tree, not just values.
+//
+//   clamp()      for everything continuous — type sizes, gutters, section
+//                rhythm. Handled by CSS so the page rescales while you drag a
+//                window edge without React re-rendering on every frame.
+// ---------------------------------------------------------------------------
+const BP = { tablet: 720, desktop: 1024, wide: 1440 };
+const SHELL = 1180; // content never runs wider than this, whatever the screen
+
+const NAV_LINKS = [
+  { label: "Work", href: "#work" },
+  { label: "Services", href: "#services" },
+  { label: "Studio", href: "#studio" },
+  { label: "Contact", href: "#contact" },
+];
+
+function useViewport() {
+  const [w, setW] = useState(() => (typeof window === "undefined" ? 430 : window.innerWidth));
+  useEffect(() => {
+    let frame = 0;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setW(window.innerWidth));
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+  return {
+    w,
+    isTablet: w >= BP.tablet,
+    isDesktop: w >= BP.desktop,
+    isWide: w >= BP.wide,
+  };
+}
+
+// centres a block on the shell and gives it gutters that grow with the screen
+const shell = (max = SHELL) => ({
+  width: "100%",
+  maxWidth: max,
+  margin: "0 auto",
+  padding: "0 clamp(20px, 5vw, 56px)",
+});
+
+// A phone has a swipe; a desktop has none, so the horizontal rails need a
+// visible control or their content is simply undiscoverable with a mouse.
+const RailArrow = ({ dir, onClick, disabled }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-label={dir === "next" ? "Next" : "Previous"}
+    style={{
+      position: "absolute",
+      top: "50%",
+      [dir === "next" ? "right" : "left"]: "clamp(8px, 2vw, 28px)",
+      transform: "translateY(-50%)",
+      zIndex: 4,
+      width: 46,
+      height: 46,
+      borderRadius: "50%",
+      display: "grid",
+      placeItems: "center",
+      border: "1px solid rgba(201,154,58,0.34)",
+      background: "rgba(5,4,10,0.55)",
+      backdropFilter: "blur(8px)",
+      cursor: disabled ? "default" : "pointer",
+      opacity: disabled ? 0.22 : 1,
+      transition: "opacity 0.25s ease, border-color 0.25s ease, background 0.25s ease",
+    }}
+  >
+    <span style={{ display: "block", transform: dir === "next" ? "none" : "scaleX(-1)" }}>
+      <Icon name="chevron" size={20} />
+    </span>
+  </button>
+);
+
 function useReveal() {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
@@ -186,7 +273,7 @@ const Scrim = ({ children, strength = 0.72, spread = "78%" }) => (
 // ---------------------------------------------------------------------------
 // Hero — the real carpet photo, scroll-driven dolly zoom, twinkling flashes.
 // ---------------------------------------------------------------------------
-const HeroCarpetScene = ({ progress = 0 }) => {
+const HeroCarpetScene = ({ progress = 0, wide = false }) => {
   const scale = 1 + progress * 0.22;
   const translateY = -progress * 18;
 
@@ -210,19 +297,24 @@ const HeroCarpetScene = ({ progress = 0 }) => {
           inset: 0,
           width: "100%",
           height: "100%",
-          // The photo is portrait, so filling a tall phone shows all of its
-          // height, and its upper third is empty ceiling. Rather than crop
-          // that away, dissolve it into the starfield: the carpet then reads
-          // as arriving out of open sky instead of sitting in a dark box.
-          maskImage:
-            "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 14%, rgba(0,0,0,0.85) 28%, #000 40%)",
-          WebkitMaskImage:
-            "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 14%, rgba(0,0,0,0.85) 28%, #000 40%)",
-          // cover, so the carpet runs to all four edges instead of
-          // letterboxing on a tall phone; anchored high to keep the spotlights
-          // and the press line in frame while the empty floor crops away
+          // The photo is portrait (900x1200), so which way it crops flips with
+          // the screen. On a tall phone the whole height shows and the sides
+          // crop; on a wide desktop the width fills and it crops vertically
+          // instead, so the frame has to sit lower to keep the carpet and the
+          // press line rather than a screen of empty ceiling.
+          //
+          // Either way its upper region is dissolved into the starfield rather
+          // than cropped, so the carpet reads as arriving out of open sky. The
+          // fade starts higher on desktop because there is less of the photo
+          // above the carpet to give away.
+          maskImage: wide
+            ? "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.5) 10%, #000 26%)"
+            : "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 14%, rgba(0,0,0,0.85) 28%, #000 40%)",
+          WebkitMaskImage: wide
+            ? "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.5) 10%, #000 26%)"
+            : "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 14%, rgba(0,0,0,0.85) 28%, #000 40%)",
           objectFit: "cover",
-          objectPosition: "50% 18%",
+          objectPosition: wide ? "50% 72%" : "50% 18%",
           transform: `scale(${scale}) translateY(${translateY}px)`,
           transformOrigin: "50% 20%",
           transition: "transform 0.05s linear",
@@ -287,10 +379,10 @@ const HeroCarpetScene = ({ progress = 0 }) => {
 // ---------------------------------------------------------------------------
 // FlipCard — real 3D rotateY flip, custom line icon on front.
 // ---------------------------------------------------------------------------
-const FlipCard = ({ title, copy, icon }) => {
+const FlipCard = ({ title, copy, icon, tall = false }) => {
   const [flipped, setFlipped] = useState(false);
   return (
-    <div onClick={() => setFlipped((f) => !f)} style={{ perspective: 900, height: 168, cursor: "pointer" }}>
+    <div onClick={() => setFlipped((f) => !f)} style={{ perspective: 900, height: tall ? 210 : 168, cursor: "pointer" }}>
       <div
         style={{
           position: "relative",
@@ -355,33 +447,52 @@ const FlipCard = ({ title, copy, icon }) => {
 // ---------------------------------------------------------------------------
 // Coverflow — real 3D perspective card carousel.
 // ---------------------------------------------------------------------------
-const Coverflow = ({ items, renderCard, cardW = 210, height = 280 }) => {
+const Coverflow = ({ items, renderCard, cardW = 210, height = 280, arrows = false }) => {
   const trackRef = useRef(null);
-  const [scrollX, setScrollX] = useState(0);
+  // Measured, not assumed. This used to hardcode a 480px viewport in both the
+  // padding and the centre calculation, which is invisible while the whole
+  // site is a 480px column and badly wrong the moment it is not.
+  const [view, setView] = useState({ x: 0, w: 0, max: 0 });
 
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
-    const onScroll = () => setScrollX(el.scrollLeft);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, []);
+    const update = () =>
+      setView({ x: el.scrollLeft, w: el.clientWidth, max: el.scrollWidth - el.clientWidth });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [cardW]);
+
+  const pad = (view.w - cardW) / 2;
+  const step = (n) => trackRef.current?.scrollBy({ left: n * (cardW + 20), behavior: "smooth" });
 
   return (
+    <div style={{ position: "relative" }}>
+    {arrows && (
+      <>
+        <RailArrow dir="prev" onClick={() => step(-1)} disabled={view.x < 4} />
+        <RailArrow dir="next" onClick={() => step(1)} disabled={view.x > (view.max || 0) - 4} />
+      </>
+    )}
     <div
       ref={trackRef}
       style={{
         display: "flex",
         gap: 20,
         overflowX: "auto",
-        padding: `20px ${480 / 2 - cardW / 2}px 20px`,
+        padding: `20px calc(50% - ${cardW / 2}px)`,
         scrollSnapType: "x mandatory",
       }}
     >
       {items.map((it, i) => {
-        const cardCenter = i * (cardW + 20) + cardW / 2;
-        const viewportCenter = scrollX + (typeof window !== "undefined" ? Math.min(window.innerWidth, 480) : 400) / 2 - (480 / 2 - cardW / 2);
-        const dist = (cardCenter - viewportCenter) / cardW;
+        const cardCenter = pad + i * (cardW + 20) + cardW / 2;
+        const viewportCenter = view.x + view.w / 2;
+        const dist = view.w ? (cardCenter - viewportCenter) / cardW : i === 0 ? 0 : 2;
         const scale = Math.max(0.86, 1 - Math.abs(dist) * 0.1);
         const opacity = Math.max(0.55, 1 - Math.abs(dist) * 0.22);
         return (
@@ -402,6 +513,7 @@ const Coverflow = ({ items, renderCard, cardW = 210, height = 280 }) => {
         );
       })}
     </div>
+    </div>
   );
 };
 
@@ -417,19 +529,23 @@ const Coverflow = ({ items, renderCard, cardW = 210, height = 280 }) => {
 // Positions are derived from the index rather than random, so a star does not
 // jump to a new place in the sky on every re-render.
 // ---------------------------------------------------------------------------
-const SLIDE_W = 244;
-const SLIDE_GAP = 26;
-const MAP_H = 430;
-const CARD_TOP = 132;
+const GalaxyMap = ({ items, wide = false }) => {
+  // A wider screen should show more sky and more of the neighbouring stars,
+  // not the same phone-sized slide floating in the middle of a big window.
+  const SLIDE_W = wide ? 360 : 244;
+  const SLIDE_GAP = wide ? 44 : 26;
+  const MAP_H = wide ? 560 : 430;
+  const CARD_TOP = wide ? 176 : 132;
+  const IMG_H = wide ? 280 : 196;
 
-const GalaxyMap = ({ items }) => {
   const trackRef = useRef(null);
-  const [view, setView] = useState({ x: 0, w: 0 });
+  const [view, setView] = useState({ x: 0, w: 0, max: 0 });
 
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
-    const update = () => setView({ x: el.scrollLeft, w: el.clientWidth });
+    const update = () =>
+      setView({ x: el.scrollLeft, w: el.clientWidth, max: el.scrollWidth - el.clientWidth });
     update();
     el.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
@@ -437,7 +553,10 @@ const GalaxyMap = ({ items }) => {
       el.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [wide]);
+
+  const step = (n) =>
+    trackRef.current?.scrollBy({ left: n * (SLIDE_W + SLIDE_GAP), behavior: "smooth" });
 
   // matches the CSS padding below, which is expressed as calc so the first
   // paint is already centred instead of jumping once measured
@@ -445,6 +564,12 @@ const GalaxyMap = ({ items }) => {
 
   return (
     <div style={{ position: "relative" }}>
+      {wide && (
+        <>
+          <RailArrow dir="prev" onClick={() => step(-1)} disabled={view.x < 4} />
+          <RailArrow dir="next" onClick={() => step(1)} disabled={view.x > view.max - 4} />
+        </>
+      )}
       {/* the galaxy this constellation sits in */}
       <div
         aria-hidden="true"
@@ -569,7 +694,7 @@ const GalaxyMap = ({ items }) => {
               >
                 <div
                   style={{
-                    height: 196,
+                    height: IMG_H,
                     borderRadius: 6,
                     overflow: "hidden",
                     position: "relative",
@@ -686,11 +811,8 @@ const SpaceBackdrop = () => (
     aria-hidden="true"
     style={{
       position: "fixed",
-      top: 0,
-      left: "50%",
-      transform: "translateX(-50%)",
+      inset: 0,
       width: "100%",
-      maxWidth: 480,
       height: "100%",
       pointerEvents: "none",
       zIndex: 0,
@@ -916,11 +1038,8 @@ const Starfield = () => {
       aria-hidden="true"
       style={{
         position: "fixed",
-        top: 0,
-        left: "50%",
-        transform: "translateX(-50%)",
+        inset: 0,
         width: "100%",
-        maxWidth: 480,
         height: "100%",
         pointerEvents: "none",
         zIndex: 0,
@@ -930,6 +1049,7 @@ const Starfield = () => {
 };
 
 function RedCarpetStage() {
+  const { isTablet, isDesktop, isWide } = useViewport();
   const [scrollY, setScrollY] = useState(0);
   useEffect(() => {
     const onScroll = () => {
@@ -1046,9 +1166,7 @@ function RedCarpetStage() {
         background: "#05040A",
         color: "#F1E9E4",
         overflowX: "hidden",
-        maxWidth: 480,
-        margin: "0 auto",
-        boxShadow: "0 0 60px rgba(0,0,0,0.6)",
+        width: "100%",
       }}
     >
       <style>{`
@@ -1102,7 +1220,26 @@ function RedCarpetStage() {
           0%, 40% { left: -70%; }
           70%, 100% { left: 140%; }
         }
+        .navLink { position: relative; transition: color 0.25s ease; }
+        .navLink::after {
+          content: "";
+          position: absolute;
+          left: 0; right: 0; bottom: -6px;
+          height: 1px;
+          background: rgba(201,154,58,0.9);
+          transform: scaleX(0);
+          transform-origin: left;
+          transition: transform 0.3s cubic-bezier(.16,.84,.28,1);
+        }
+        .navLink:hover { color: #F1E9E4; }
+        .navLink:hover::after { transform: scaleX(1); }
+        a:focus-visible, button:focus-visible {
+          outline: 2px solid rgba(201,154,58,0.9);
+          outline-offset: 3px;
+        }
+        html { scroll-behavior: smooth; }
         @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
           * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }
       `}</style>
@@ -1123,56 +1260,76 @@ function RedCarpetStage() {
         style={{
           position: "fixed",
           top: 0,
-          left: "50%",
-          transform: "translateX(-50%)",
-          width: "100%",
-          maxWidth: 480,
+          left: 0,
+          right: 0,
           zIndex: 50,
-          display: "flex",
-          alignItems: "center",
-          // the chip is the only thing in here, so let flex place it at the
-          // end rather than absolutely positioning it out of flow
-          justifyContent: "flex-end",
           // Clears the status bar and camera cutout. Without the safe-area
           // inset the chip sits under the notch on a phone, which is what
           // made it look like it was bleeding off the top edge.
-          padding: "calc(env(safe-area-inset-top, 0px) + 16px) 20px 16px",
+          paddingTop: "calc(env(safe-area-inset-top, 0px) + 16px)",
+          paddingBottom: 16,
           background: scrollY > 30 ? "rgba(5,4,10,0.82)" : "transparent",
           backdropFilter: scrollY > 30 ? "blur(12px)" : "none",
           borderBottom: scrollY > 30 ? "1px solid rgba(201,154,58,0.18)" : "1px solid transparent",
           transition: "background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease",
         }}
       >
-        <button
-          type="button"
-          className="label"
-          style={{
-            fontSize: 9.5,
-            padding: "10px 15px",
-            border: "1px solid rgba(201,154,58,0.45)",
-            borderRadius: 3,
-            color: "#C4C9CD",
-            // its own backing, so it stays readable against the bright part
-            // of the carpet before the nav picks up a background on scroll
-            background: "rgba(5,4,10,0.42)",
-            backdropFilter: "blur(6px)",
-            textShadow: "0 1px 6px rgba(0,0,0,0.85)",
-            cursor: "pointer",
-            font: "inherit",
-            letterSpacing: "0.24em",
-            textTransform: "uppercase",
-            lineHeight: 1,
-          }}
-        >
-          Menu
-        </button>
+        <div style={{ ...shell(), display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20 }}>
+          {/* On a phone the mark is already the centrepiece of the hero right
+              below, so repeating it in the bar is noise. On desktop the bar is
+              wide and the hero mark scrolls away, so it earns its place. */}
+          {isDesktop ? (
+            <a href="#top" style={{ display: "flex", alignItems: "center", textDecoration: "none", opacity: scrollY > 30 ? 1 : 0, transition: "opacity 0.4s ease", pointerEvents: scrollY > 30 ? "auto" : "none" }}>
+              <img src={LOGO_SRC} alt="Red Carpet Production Worldwide" style={{ height: 30, width: "auto", display: "block" }} />
+            </a>
+          ) : (
+            <span />
+          )}
+
+          <div style={{ display: "flex", alignItems: "center", gap: "clamp(18px, 2.2vw, 34px)" }}>
+            {isDesktop &&
+              NAV_LINKS.map((l) => (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  className="label navLink"
+                  style={{ fontSize: 10, color: "#C4C9CD", textDecoration: "none", textShadow: "0 1px 6px rgba(0,0,0,0.85)" }}
+                >
+                  {l.label}
+                </a>
+              ))}
+            <button
+              type="button"
+              className="label"
+              style={{
+                fontSize: 9.5,
+                padding: "10px 15px",
+                border: "1px solid rgba(201,154,58,0.45)",
+                borderRadius: 3,
+                color: "#C4C9CD",
+                // its own backing, so it stays readable against the bright part
+                // of the carpet before the nav picks up a background on scroll
+                background: "rgba(5,4,10,0.42)",
+                backdropFilter: "blur(6px)",
+                textShadow: "0 1px 6px rgba(0,0,0,0.85)",
+                cursor: "pointer",
+                font: "inherit",
+                letterSpacing: "0.24em",
+                textTransform: "uppercase",
+                lineHeight: 1,
+              }}
+            >
+              {isDesktop ? "Enquire" : "Menu"}
+            </button>
+          </div>
+        </div>
       </nav>
 
       {/* ================= HERO — full-bleed carpet photo ================= */}
-      <section style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "0 20px 60px", overflow: "hidden" }}>
-        <HeroCarpetScene progress={heroProgress} />
+      <section id="top" style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "0 20px clamp(48px, 7vh, 96px)", overflow: "hidden" }}>
+        <HeroCarpetScene progress={heroProgress} wide={isTablet} />
 
-        <div style={{ position: "absolute", top: "9%", left: 0, right: 0, width: "100%", display: "flex", flexDirection: "column", alignItems: "center", padding: "0 24px", textAlign: "center" }}>
+        <div style={{ position: "absolute", top: isDesktop ? "16%" : "9%", left: 0, right: 0, width: "100%", display: "flex", flexDirection: "column", alignItems: "center", padding: "0 24px", textAlign: "center" }}>
           <Reveal>
             <div style={{ position: "relative", width: "182px", maxWidth: "52vw", margin: "0 auto" }}>
               <img
@@ -1201,8 +1358,8 @@ function RedCarpetStage() {
                 fontFamily: "'Playfair Display', serif",
                 fontStyle: "italic",
                 fontWeight: 500,
-                fontSize: 19,
-                lineHeight: 1.45,
+                fontSize: "clamp(19px, 2.6vw, 34px)",
+                lineHeight: 1.4,
                 color: "#F1E9E4",
                 margin: "22px 0 0",
                 textShadow: "0 2px 18px rgba(0,0,0,0.9), 0 0 34px rgba(122,12,19,0.5)",
@@ -1215,7 +1372,7 @@ function RedCarpetStage() {
         </div>
 
         <Reveal delay={0.16}>
-          <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: 15, color: "#F1E4DA", maxWidth: 320, textAlign: "center", margin: "0 auto", lineHeight: 1.7, textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>
+          <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: "clamp(15px, 1.5vw, 19px)", color: "#F1E4DA", maxWidth: "clamp(320px, 42vw, 560px)", textAlign: "center", margin: "0 auto", lineHeight: 1.7, textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>
             From premieres to product launches to boardrooms, the carpet rolls out for you.
           </p>
         </Reveal>
@@ -1255,22 +1412,22 @@ function RedCarpetStage() {
         <Reveal>
           <div style={{ textAlign: "center", marginBottom: 18, padding: "0 22px" }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>From The Field</div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>On Site, On Stage</h2>
+            <h2 style={{ fontSize: "clamp(22px, 3vw, 38px)", fontWeight: 700, color: "#F1E9E4", margin: 0 }}>On Site, On Stage</h2>
           </div>
         </Reveal>
-        <GalaxyMap items={gallery} />
-        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C", marginTop: 6 }}>swipe along the constellation</div>
+        <GalaxyMap items={gallery} wide={isDesktop} />
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C", marginTop: 6 }}>{isDesktop ? "use the arrows to travel the constellation" : "swipe along the constellation"}</div>
       </section>
 
       {/* ================= STATS ================= */}
-      <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, padding: "40px 20px" }}>
+      <section style={{ ...shell(), display: "grid", gridTemplateColumns: isTablet ? "repeat(4, 1fr)" : "1fr 1fr", gap: "clamp(14px, 2vw, 30px)", padding: "clamp(40px, 6vw, 76px) clamp(20px, 5vw, 56px)" }}>
         {stats.map((s, i) => (
           <Reveal delay={i * 0.06} depth={0.8} key={s.l}>
             {/* no panel: the figure carries itself, lit rather than framed */}
             <Scrim strength={0.55} spread="70%">
               <div style={{ padding: "18px 10px", textAlign: "center" }}>
-                <div style={{ fontSize: 30, fontWeight: 700, color: "#EDEFF1", textShadow: "0 0 22px rgba(196,201,205,0.32), 0 2px 10px rgba(0,0,0,0.7)" }}>{s.n}</div>
-                <div className="label" style={{ fontSize: 8.5, color: "#B99F94", marginTop: 7 }}>{s.l}</div>
+                <div style={{ fontSize: "clamp(30px, 4.4vw, 54px)", fontWeight: 700, color: "#EDEFF1", textShadow: "0 0 22px rgba(196,201,205,0.32), 0 2px 10px rgba(0,0,0,0.7)" }}>{s.n}</div>
+                <div className="label" style={{ fontSize: "clamp(8.5px, 0.9vw, 11px)", color: "#B99F94", marginTop: 7 }}>{s.l}</div>
               </div>
             </Scrim>
           </Reveal>
@@ -1278,15 +1435,15 @@ function RedCarpetStage() {
       </section>
 
       {/* ================= ABOUT ================= */}
-      <section style={{ padding: "0 20px 50px" }}>
+      <section id="studio" style={{ ...shell(820), paddingBottom: "clamp(50px, 7vw, 90px)", textAlign: isDesktop ? "center" : "left" }}>
         <Reveal>
           <Scrim strength={0.78}>
             <div style={{ padding: "26px 20px" }}>
               <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 14 }}>The Studio</div>
-              <h2 style={{ fontSize: 23, fontWeight: 600, lineHeight: 1.3, margin: 0, color: "#F1E9E4", textWrap: "balance" }}>
+              <h2 style={{ fontSize: "clamp(23px, 3.2vw, 40px)", fontWeight: 600, lineHeight: 1.25, margin: 0, color: "#F1E9E4", textWrap: "balance" }}>
                 Two worlds, one entrance: glamour and business, staged the same way.
               </h2>
-              <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, color: "#C9B2A8", lineHeight: 1.85, marginTop: 18, fontSize: 14 }}>
+              <p style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, color: "#C9B2A8", lineHeight: 1.85, marginTop: 18, fontSize: "clamp(14px, 1.25vw, 17px)", maxWidth: "62ch", marginLeft: "auto", marginRight: "auto" }}>
                 Nearly two decades staging premieres and Fortune-500 launches with the same discipline — permits, press logistics, run-of-show — so the only thing anyone remembers is the walk itself.
               </p>
             </div>
@@ -1295,39 +1452,41 @@ function RedCarpetStage() {
       </section>
 
       {/* ================= SERVICES — flip cards ================= */}
-      <section style={{ padding: "0 0 50px" }}>
+      <section id="services" style={{ padding: "0 0 clamp(50px, 7vw, 90px)" }}>
         <Reveal>
           <div style={{ textAlign: "center", marginBottom: 8, padding: "0 22px" }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ animationDelay: "0.4s" }}><path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#C4C9CD" /></svg>What We Produce</div>
-            <h2 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 6px", color: "#F1E9E4" }}>Six Stages, One Standard</h2>
+            <h2 style={{ fontSize: "clamp(24px, 3vw, 38px)", fontWeight: 700, margin: "0 0 6px", color: "#F1E9E4" }}>Six Stages, One Standard</h2>
             <p className="label" style={{ fontSize: 8, color: "#7A655C", fontWeight: 400, letterSpacing: "0.12em" }}>tap a card to flip it</p>
           </div>
         </Reveal>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "20px 20px 0" }}>
+        <div style={{ ...shell(), display: "grid", gridTemplateColumns: isDesktop ? "repeat(3, 1fr)" : "1fr 1fr", gap: "clamp(12px, 1.6vw, 22px)", paddingTop: 20 }}>
           {services.map((s, i) => (
             <Reveal delay={i * 0.05} key={s.title}>
-              <FlipCard title={s.title} copy={s.copy} icon={s.icon} />
+              <FlipCard title={s.title} copy={s.copy} icon={s.icon} tall={isDesktop} />
             </Reveal>
           ))}
         </div>
       </section>
 
       {/* ================= PROCESS ================= */}
-      <section style={{ padding: "0 20px 54px" }}>
+      <section style={{ ...shell(), paddingBottom: "clamp(54px, 7vw, 96px)" }}>
         <Reveal>
           <div style={{ textAlign: "center", marginBottom: 30 }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>How We Work</div>
-            <h2 style={{ fontSize: 24, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>From Brief To Curtain Up</h2>
+            <h2 style={{ fontSize: "clamp(24px, 3vw, 38px)", fontWeight: 700, color: "#F1E9E4", margin: 0 }}>From Brief To Curtain Up</h2>
           </div>
         </Reveal>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div style={{ display: isDesktop ? "grid" : "flex", gridTemplateColumns: isDesktop ? "repeat(4, 1fr)" : undefined, flexDirection: isDesktop ? undefined : "column", gap: isDesktop ? 30 : 2 }}>
           {process.map((p, i) => (
             <Reveal delay={i * 0.08} key={p.n}>
-              <div style={{ display: "flex", gap: 16, padding: "16px 4px", borderLeft: "2px solid rgba(201,154,58,0.3)", paddingLeft: 18 }}>
-                <div style={{ fontSize: 22, fontWeight: 700, color: "#C4C9CD", fontFamily: "'Playfair Display', serif", minWidth: 34 }}>{p.n}</div>
+              {/* the rule runs along the top of the row on desktop, down the
+                  side on phone, so it reads as a sequence either way */}
+              <div style={{ display: "flex", flexDirection: isDesktop ? "column" : "row", gap: isDesktop ? 12 : 16, padding: isDesktop ? "22px 0 0" : "16px 4px", borderLeft: isDesktop ? "none" : "2px solid rgba(201,154,58,0.3)", borderTop: isDesktop ? "2px solid rgba(201,154,58,0.3)" : "none", paddingLeft: isDesktop ? 0 : 18 }}>
+                <div style={{ fontSize: "clamp(22px, 2.4vw, 30px)", fontWeight: 700, color: "#C4C9CD", fontFamily: "'Playfair Display', serif", minWidth: 34 }}>{p.n}</div>
                 <div>
-                  <div style={{ fontSize: 15.5, fontWeight: 600, color: "#F1E9E4", marginBottom: 4 }}>{p.t}</div>
-                  <div style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: 12.5, color: "#B99F94", lineHeight: 1.65 }}>{p.d}</div>
+                  <div style={{ fontSize: "clamp(15.5px, 1.4vw, 19px)", fontWeight: 600, color: "#F1E9E4", marginBottom: 4 }}>{p.t}</div>
+                  <div style={{ fontFamily: "'Jost', sans-serif", fontWeight: 300, fontSize: "clamp(12.5px, 1.1vw, 15px)", color: "#B99F94", lineHeight: 1.65 }}>{p.d}</div>
                 </div>
               </div>
             </Reveal>
@@ -1336,15 +1495,18 @@ function RedCarpetStage() {
       </section>
 
       {/* ================= WORK — 3D coverflow ================= */}
-      <section style={{ padding: "0 0 20px" }}>
+      <section id="work" style={{ padding: "0 0 clamp(20px, 3vw, 44px)" }}>
         <Reveal>
           <div style={{ textAlign: "center", padding: "0 22px" }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ animationDelay: "0.4s" }}><path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#C4C9CD" /></svg>Recent Arrivals</div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>Selected Productions</h2>
+            <h2 style={{ fontSize: "clamp(22px, 3vw, 38px)", fontWeight: 700, color: "#F1E9E4", margin: 0 }}>Selected Productions</h2>
           </div>
         </Reveal>
         <Coverflow
           items={work}
+          cardW={isDesktop ? 340 : 210}
+          height={isDesktop ? 400 : 280}
+          arrows={isDesktop}
           renderCard={(w) => (
             // no frame: a warm glow hanging in the dark, with the name on it
             <div style={{ width: "100%", height: "100%", position: "relative" }}>
@@ -1357,7 +1519,7 @@ function RedCarpetStage() {
             </div>
           )}
         />
-        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe to browse</div>
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>{isDesktop ? "browse with the arrows" : "swipe to browse"}</div>
       </section>
 
       {/* ================= TESTIMONIALS — 3D coverflow ================= */}
@@ -1365,13 +1527,14 @@ function RedCarpetStage() {
         <Reveal>
           <div style={{ textAlign: "center", padding: "0 22px" }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><svg className="twinkleStar" width="9" height="9" viewBox="0 0 24 24" style={{ animationDelay: "0.4s" }}><path d="M12 0 L14.2 9.2 L24 12 L14.2 14.8 L12 24 L9.8 14.8 L0 12 L9.8 9.2 Z" fill="#C4C9CD" /></svg>Client Words</div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>What Walking With Us Feels Like</h2>
+            <h2 style={{ fontSize: "clamp(22px, 3vw, 38px)", fontWeight: 700, color: "#F1E9E4", margin: 0 }}>What Walking With Us Feels Like</h2>
           </div>
         </Reveal>
         <Coverflow
           items={testimonials}
-          cardW={230}
-          height={210}
+          cardW={isDesktop ? 360 : 230}
+          height={isDesktop ? 260 : 210}
+          arrows={isDesktop}
           renderCard={(t) => (
             <div style={{ width: "100%", height: "100%", padding: "22px 18px", background: "radial-gradient(ellipse at 50% 45%, rgba(5,4,10,0.82) 0%, rgba(5,4,10,0.55) 55%, transparent 82%)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div>
@@ -1387,7 +1550,7 @@ function RedCarpetStage() {
             </div>
           )}
         />
-        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>swipe for more</div>
+        <div className="label" style={{ textAlign: "center", fontSize: 8, color: "#7A655C" }}>{isDesktop ? "more with the arrows" : "swipe for more"}</div>
       </section>
 
       {/* ================= CLIENTS — real logos, moved down here so the page
@@ -1407,7 +1570,7 @@ function RedCarpetStage() {
       </section>
 
       {/* ================= PRESS — real logos ================= */}
-      <section style={{ padding: "34px 20px 50px", textAlign: "center" }}>
+      <section style={{ ...shell(), paddingTop: "clamp(34px, 4vw, 56px)", paddingBottom: "clamp(50px, 6vw, 80px)", textAlign: "center" }}>
         <Reveal>
           <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 18 }}>As Featured In</div>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "16px 26px" }}>
@@ -1421,11 +1584,11 @@ function RedCarpetStage() {
       </section>
 
       {/* ================= FAQ ================= */}
-      <section style={{ padding: "0 22px 54px" }}>
+      <section style={{ ...shell(820), paddingBottom: "clamp(54px, 7vw, 90px)" }}>
         <Reveal>
           <div style={{ textAlign: "center", marginBottom: 22 }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 12 }}>Questions</div>
-            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#F1E9E4", margin: 0 }}>Before You Book</h2>
+            <h2 style={{ fontSize: "clamp(22px, 3vw, 38px)", fontWeight: 700, color: "#F1E9E4", margin: 0 }}>Before You Book</h2>
           </div>
         </Reveal>
         <div>
@@ -1438,12 +1601,12 @@ function RedCarpetStage() {
       </section>
 
       {/* ================= CONTACT — form ================= */}
-      <section id="contact" style={{ padding: "20px 22px 70px", position: "relative" }}>
+      <section id="contact" style={{ ...shell(640), paddingTop: 20, paddingBottom: "clamp(70px, 9vw, 120px)", position: "relative" }}>
         <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 90% 60% at 50% 30%, rgba(122,12,19,0.22), transparent 70%)", pointerEvents: "none" }} />
         <Reveal>
           <div style={{ textAlign: "center", marginBottom: 26 }}>
             <div className="label" style={{ fontSize: 10, color: "#C4C9CD", marginBottom: 16 }}>Let's Build The Walk</div>
-            <h2 style={{ fontSize: 25, fontWeight: 700, margin: "0 auto", lineHeight: 1.3, color: "#F1E9E4" }}>
+            <h2 style={{ fontSize: "clamp(25px, 3.4vw, 44px)", fontWeight: 700, margin: "0 auto", lineHeight: 1.25, color: "#F1E9E4", textWrap: "balance" }}>
               Tell us the date.<br />We'll light the stage.
             </h2>
           </div>
